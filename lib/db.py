@@ -60,6 +60,8 @@ def connect(name, url):
         from urllib.parse import quote_plus
         store = vault()
         saved = store.get_password("tools-dbmap", name) if store else None
+        if not saved and os.environ.get("UTILITY_NOASK"):
+            sys.exit(f"{name} の password が保存されていません。人が Ctrl+Alt+D で1回つないでから、もう一度 run してください")
         password = saved or getpass.getpass(f"{name} の password（打っても画面には出ません）: ")
         url = url.replace("{password}", quote_plus(password))
     try:

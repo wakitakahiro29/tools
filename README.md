@@ -37,6 +37,14 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 note は `utility/local/notes/` に入る。保存した table は、note の「検索用の word」でも見つかり、詳しい説明にも note が付く。
 prompt を自分用に直すときは、`prompts/note.md` を `utility/local/note.md` に copy して書きかえる。
 
+## Cline に調べさせる
+
+Cline にこう頼む。結果は file を通して渡すので、Cline が terminal の文字を読めなくても動く。
+
+```
+utility/prompts/cline.md を読んで、その手順で mkt:price.daily の単位と定義を調べて note にして
+```
+
 ## notebook で DB を使う
 
 同じ接続先と、保存した password を使える。sample は `sample/db_sample.ipynb`。

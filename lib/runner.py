@@ -37,12 +37,37 @@ def short_error(out, script):
     return head + "error:\n" + "\n".join(mine + lines[last:][:15])
 
 
+def execute(path, ask=True):
+    """script を run して、出力の text を返す。DB は SELECT だけにする"""
+    env = {**os.environ, "PYTHONPATH": str(LIB), "PYTHONIOENCODING": "utf-8", "UTILITY_READONLY": "1", "MPLBACKEND": "Agg"}
+    if not ask:
+        env["UTILITY_NOASK"] = "1"
+    try:
+        r = subprocess.run([sys.executable, str(path)], cwd=path.parent, env=env, timeout=TIMEOUT,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip()
+        if r.returncode:
+            out = short_error(out, path.name) + "\n\n（error で止まりました）"
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"").decode("utf-8", "replace").strip() + f"\n\n（{TIMEOUT} 秒で終わらないので止めました）"
+    return out or "（何も print されませんでした）"
+
+
+def shorten(out):
+    if len(out) <= MAX_OUT:
+        return out
+    return out[:MAX_OUT * 2 // 3] + "\n\n…（長いので途中を省略）…\n\n" + out[-MAX_OUT // 3:]
+
+
+def risky(code):
+    return sorted({m[0] for m in RISKY.finditer(code)})
+
+
 def run(code):
     """見せて、確認してから run する。(名前, 出力) を返す。やめたら None"""
     print("\n" + "\n".join("  | " + l for l in code.splitlines()) + "\n")
-    risky = sorted({m[0] for m in RISKY.finditer(code)})
-    if risky:
-        print(f"注意: file を書く、外とつなぐなどの命令があります: {', '.join(risky)}")
+    if risky(code):
+        print(f"注意: file を書く、外とつなぐなどの命令があります: {', '.join(risky(code))}")
         ok = input("本当に run するなら yes と打つ: ").strip().lower() == "yes"
     else:
         ok = input("run する？（Enter = run、n = やめる）: ").strip() == ""
@@ -53,22 +78,13 @@ def run(code):
     name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     path = CHECKS / f"{name}.py"
     path.write_text(code + "\n", encoding="utf-8")
-    env = {**os.environ, "PYTHONPATH": str(LIB), "PYTHONIOENCODING": "utf-8", "UTILITY_READONLY": "1", "MPLBACKEND": "Agg"}
     print("run しています…（止めるなら Ctrl+C）")
     try:
-        r = subprocess.run([sys.executable, str(path)], cwd=CHECKS, env=env, timeout=TIMEOUT,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        out = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip()
-        if r.returncode:
-            out = short_error(out, path.name) + "\n\n（error で止まりました）"
-    except subprocess.TimeoutExpired as e:
-        out = (e.stdout or b"").decode("utf-8", "replace").strip() + f"\n\n（{TIMEOUT} 秒で終わらないので止めました）"
+        out = execute(path)
     except KeyboardInterrupt:
         print("止めました")
         return None
-    out = out or "（何も print されませんでした）"
     (CHECKS / f"{name}.txt").write_text(out + "\n", encoding="utf-8")
-    if len(out) > MAX_OUT:
-        out = out[:MAX_OUT * 2 // 3] + "\n\n…（長いので途中を省略）…\n\n" + out[-MAX_OUT // 3:]
+    out = shorten(out)
     print("\n".join("  > " + l for l in out.splitlines()[:40]))
     return name, out

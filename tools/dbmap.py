@@ -16,9 +16,12 @@
 同じ content は utility/local/db/<名前>/ にも残る。
 note は utility/local/notes/<名前>/ に入り、次から word での検索と、詳しい説明に使われる。
 
+Cline から使うときは、clipboard の代わりに file に書く:
+    python utility/tools/dbmap.py --out utility/local/out/1.md 株価
+
 接続先の書き方は lib/db.py の先頭を見る。
 """
-import argparse, datetime, json, re, sys
+import argparse, contextlib, datetime, io, json, os, re, sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -286,6 +289,17 @@ def ask_note(items, word, scan):
     except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
         print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
         return
+    if to_file:                                # Cline は prompt を別に読むので、材料と保存先だけ渡す
+        p = note_path(it)
+        if old := read_note(it):
+            text += "\n\n---\n\n前に調べた note:\n\n" + old
+            p.with_suffix(".bak").write_text(old + "\n", encoding="utf-8")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        near = related(items, it)
+        if near:
+            text += "\n\n---\n\n比べるのに使えそうな table（列の名前が似ているもの）:\n" + by_db(near, "line")
+        send(f"{text}\n\n---\n\nnote の1行目: # {name}:{it['key']}\nnote の保存先: {p}")
+        return
     own = LOCAL / "note.md"                    # 自分で直した prompt があれば、そちらを使う
     prompts = Path(__file__).resolve().parent.parent / "prompts"
     prompt = (own if own.exists() else prompts / "note.md").read_text(encoding="utf-8").replace("{table}", f"{name}:{it['key']}")
@@ -343,6 +357,9 @@ def save_note(items, text):
 
 
 # ===== 3. 打った文字に合わせて、clipboard に入れる ==========================
+to_file = False  # --out のとき True
+
+
 def load_all(names, fresh=False):
     """全部の DB の一覧を集める。保存したものがあれば、それを使う"""
     items = []
@@ -439,14 +456,43 @@ def main():
     ap.add_argument("text", nargs="*", help="table の名前か word。なければ、run してから聞く")
     ap.add_argument("-d", "--db", action="append", help="この DB だけを探す（何回でも書ける）")
     ap.add_argument("--scan", action="store_true", help="index のない日付の列も、期間を調べる（大きい table では遅い）")
+    ap.add_argument("--out", type=Path, help="結果を clipboard ではなく、この file に書く（Cline 用）")
     a = ap.parse_args()
+    if a.out:
+        return write_out(a)
+    work(a)
+
+
+def write_out(a):
+    """画面に出るものも error も全部 file に書く。最後の行が「（終わり）」なら完了"""
+    global to_file, send
+    to_file, send = True, print
+    os.environ["UTILITY_NOASK"] = "1"
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text("（run 中）\n", encoding="utf-8")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        try:
+            if a.text and a.text[0].lower() == "s":
+                print("s は使えません。note は保存先の file に直接書いてください")
+            else:
+                work(a)
+        except SystemExit as e:
+            print(e.code)
+        except Exception as e:
+            print(f"error: {type(e).__name__}: {e}")
+    a.out.write_text(buf.getvalue().strip() + "\n\n（終わり）\n", encoding="utf-8")
+    print(a.out)
+
+
+def work(a):
     names = list(read_dbs())
     for d in a.db or []:
         if d not in names:
             sys.exit(f"db.txt に {d} がありません。あるのは: {', '.join(names)}")
     names = a.db or names
     items = load_all(names)
-    if a.text:
+    if a.text or a.out:
         return answer(items, " ".join(a.text), a.scan)
     print(f"{len(set(it['db'] for it in items))} 個の DB、{len(items)} 種類の table から探します")
     while True:
