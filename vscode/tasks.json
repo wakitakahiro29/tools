@@ -9,11 +9,7 @@
         "${workspaceFolder}/utility/tools/ctx.py",
         "${file}"
       ],
-      "problemMatcher": [],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      }
+      "problemMatcher": []
     },
     {
       "label": "md to pptx",

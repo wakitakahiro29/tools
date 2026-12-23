@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from runner import CHECKS, execute, risky, shorten
 
+sys.stdout.reconfigure(errors="replace")
 path = Path(sys.argv[1]).resolve()
 if path.parent != CHECKS or path.suffix != ".py":
     sys.exit(f"script は {CHECKS} に置いた .py だけです")

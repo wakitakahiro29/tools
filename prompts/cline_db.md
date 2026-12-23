@@ -12,7 +12,7 @@
 ## 1. table を探す
 
 ```
-python utility/tools/dbmap.py --out utility/local/out/find-1.md 株価
+PYTHON utility/tools/dbmap.py --out utility/local/out/find-1.md 株価
 ```
 
 word に合う table が出る。word を書かなければ、全部の table の一覧が出る。
@@ -20,7 +20,7 @@ word に合う table が出る。word を書かなければ、全部の table �
 ## 2. table の材料を集める
 
 ```
-python utility/tools/dbmap.py --out utility/local/out/price_daily-1.md n mkt:price.daily
+PYTHON utility/tools/dbmap.py --out utility/local/out/price_daily-1.md n mkt:price.daily
 ```
 
 列、期間、値の例、最初の 20 行、前の note、比べられそうな table、note の保存先が出る。
@@ -32,7 +32,7 @@ python utility/tools/dbmap.py --out utility/local/out/price_daily-1.md n mkt:pri
 3. 必ず次の形で run する。script を直接 `python` で run しない
 
 ```
-python utility/tools/check.py utility/local/checks/price_daily-1.py
+PYTHON utility/tools/check.py utility/local/checks/price_daily-1.py
 ```
 
 4. 隣にできる `price_daily-1.txt` を読む

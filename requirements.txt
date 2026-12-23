@@ -1,0 +1,8 @@
+python-pptx
+jupytext
+openpyxl
+pdfplumber
+sqlalchemy>=2
+pyodbc
+keyring
+pandas

@@ -17,7 +17,7 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 
 ## DB から data を探す
 
-準備: `utility/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `lib/db.py` の先頭）。
+準備: `python utility/setup.py` で接続先を足す（`utility/local/db.txt` に入る）。
 
 `db.txt` には DB をいくつ書いてもよい。全部の DB から一度に探す。table、view、シノニム（SQL Server）が対象。
 
@@ -37,13 +37,18 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 note は `utility/local/notes/` に入る。保存した table は、note の「検索用の word」でも見つかり、詳しい説明にも note が付く。
 prompt を自分用に直すときは、`prompts/note.md` を `utility/local/note.md` に copy して書きかえる。
 
-## Cline に調べさせる
+## Cline に頼む
 
-Cline にこう頼む。結果は file を通して渡すので、Cline が terminal の文字を読めなくても動く。
+`setup.py` が root に置く `.clinerules` を、Cline が毎回読む。だから、短く頼むだけでよい。
 
-```
-utility/prompts/cline.md を読んで、その手順で mkt:price.daily の単位と定義を調べて note にして
-```
+| 頼むこと | 起きること |
+|---|---|
+| 「mkt:price.daily の単位と定義を調べて note にして」 | script で確かめて、note を保存する |
+| 「var のボラティリティの件を chat に相談したい。context を作って」 | 要る file を選んで `ctx.txt` を書き、clipboard に入れる |
+| 「chat の答えを copy した。取り込んで」 | 答えを読んで、file との食い違いと直す案を出す |
+| 「var の status を直して」 | `status.md` を今の状態に書きなおす |
+
+Cline は terminal の文字を読めないので、結果は file を通して渡す。
 
 ## notebook で DB を使う
 
@@ -58,13 +63,15 @@ engine = get_engine("risk")
 ## 準備
 
 1. この repository を、project の root に `utility/` という名前で置く
-2. `python -m pip install python-pptx jupytext openpyxl pdfplumber sqlalchemy pyodbc keyring`（pandoc がなければ `pypandoc_binary` も）
-3. `vscode/tasks.json` の中身を、VS Code の「Tasks: Open User Tasks」（選ばせる画面が出たら Others）で開く file に貼る
-4. `vscode/keybindings.json` の中身を、VS Code の「Preferences: Open Keyboard Shortcuts (JSON)」に足す
+2. `python utility/setup.py` を run する（何回 run してもよい）
+
+setup.py は、library、VS Code の task と shortcut、`.clinerules`、DB の接続先を全部用意する。
+
+VS Code の設定を手で入れるとき: `vscode/tasks.json` の中身を「Tasks: Open User Tasks」で開く file に、`vscode/keybindings.json` の中身を「Preferences: Open Keyboard Shortcuts (JSON)」に足す。
 
 会社の PowerPoint template を使うときは、`utility/local/template.pptx` に置く。
 
 ## update
 
 自分の file（`db.txt`、`template.pptx`、`db/`、`context.md`）は全部 `local/` に入る。
-`local/` だけ残して、ほかは新しい version に replace してよい。`local/` は commit されない。
+`local/` だけ残して、ほかは新しい version に replace してよい。そのあと `python utility/setup.py` を run する。`local/` は commit されない。
