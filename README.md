@@ -6,11 +6,13 @@
 | `ctx.py` | list（txt）に書いた file を bundle して clipboard に入れる。Word・Excel・PowerPoint・PDF・notebook も読める | txt を開いて `Ctrl+Alt+C` |
 | `dbmap.py` | DB の中から、欲しい data がある table を探す | `Ctrl+Alt+D` |
 
+shortcut で動かす tool は上の3つ。`db.py` は notebook から import する部品、`clip.py` と `readers.py` は tool の中で使う部品。
+
 list（txt）はどの folder に置いてもよい。中の path は project の root から書く（VS Code の「Copy Relative Path」をそのまま paste できる）。
 
 ## DB から data を探す
 
-準備: `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `dbmap.py` の先頭）。
+準備: `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `db.py` の先頭）。
 
 `Ctrl+Alt+D` を押して、次のどれかを打つ。結果は clipboard に入るので、chat に paste する。
 
@@ -21,12 +23,14 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 | Enter だけ | 全 table の一覧 |
 | `u` | （一覧を DB から作り直す） |
 
-notebook からも、同じ接続先と保存した password を使える。
+## notebook で DB を使う
+
+同じ接続先と、保存した password を使える。sample は `sample/db_sample.ipynb`。
 
 ```python
 import sys; sys.path.append("../tools")   # notebook から見た tools の場所
-from dbmap import sql
-df = sql("SELECT TOP 10 * FROM price.daily")   # 2つ目の引数で db.txt の名前を選べる
+from db import get_engine
+engine = get_engine("risk")
 ```
 
 ## 準備
