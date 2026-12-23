@@ -21,3 +21,16 @@ def send(text):
         print(f"{k}/{n} copied")
         if k > 1:
             time.sleep(1)      # 速すぎると history に残らないことがある
+
+
+def paste():
+    """clipboard の text を読む"""
+    import tkinter
+    root = tkinter.Tk()
+    root.withdraw()
+    try:
+        return root.clipboard_get()
+    except tkinter.TclError:       # 空か、text ではない
+        return ""
+    finally:
+        root.destroy()

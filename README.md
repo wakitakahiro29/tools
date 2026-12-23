@@ -10,6 +10,7 @@
 |---|---|
 | `tools/` | shortcut で動かす tool（上の3つ） |
 | `lib/` | import する部品。`db.py` は notebook から使う。`clip.py` と `readers.py` は tool が使う |
+| `prompts/` | chat に渡す prompt |
 | `local/` | 自分の設定と、自動でできる file |
 
 list（txt）はどの folder に置いてもよい。中の path は project の root から書く（VS Code の「Copy Relative Path」をそのまま paste できる）。
@@ -27,7 +28,12 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 | `株価` のような word | 合う table（5個までなら詳しい説明） |
 | `mkt:price.daily` のような table の名前（`mkt` は DB の名前。省いてもよい） | 型・期間・値の例 |
 | Enter だけ | 全 table の一覧 |
+| `n mkt:price.daily` | table の説明 + 最初の 20 行 + 解釈させる prompt |
+| `s` | （chat の答えを copy してから打つ。note として保存する） |
 | `u` | （一覧を DB から作り直す） |
+
+note は `utility/local/notes/` に入る。保存した table は、note の「検索用の word」でも見つかり、詳しい説明にも note が付く。
+prompt を自分用に直すときは、`prompts/note.md` を `utility/local/note.md` に copy して書きかえる。
 
 ## notebook で DB を使う
 

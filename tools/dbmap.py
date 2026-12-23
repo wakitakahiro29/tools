@@ -6,11 +6,14 @@
     株価                   名前・列・説明に「株価」がある table
     mkt:price.daily        その table の詳しい説明（型・期間・値の例）。mkt は DB の名前で、省いてもよい。
                            空白で区切れば、何個でも書ける
+    n mkt:price.daily      その table を chat に解釈させる（説明 + 最初の 20 行 + prompt）
+    s                      chat の答え（copy したもの）を note として保存する
     u                      一覧を DB から作り直す
     q                      終わる
 
 一覧は table の定義だけを読む。詳しい説明は、その table から最大 1000 行を読む。DB に書き込みはしない。
 同じ content は utility/local/db/<名前>/ にも残る。
+note は utility/local/notes/<名前>/ に入り、次から word での検索と、詳しい説明に使われる。
 
 接続先の書き方は lib/db.py の先頭を見る。
 """
@@ -19,13 +22,14 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
-from clip import send
+from clip import paste, send
 from db import LOCAL, get_engine, read_dbs
 
 import sqlalchemy as sa
 from sqlalchemy.engine.reflection import ObjectKind
 
 ROWS = 1000      # 例を探すために読む行数
+SAMPLE = 20      # n のときに渡す行数
 EXAMPLES = 5     # 列ごとに見せる値の数
 MAX_DETAIL = 5   # word で見つかった table がこの数までなら、詳しい説明を出す
 MAX_INDEX = 60000  # 一覧がこの文字数より長ければ、列の名前を省く
@@ -164,7 +168,7 @@ def show(v):
     return s[:30] + "…" if len(s) > 30 else s
 
 
-def make_detail(name, target, scan, base=None):
+def make_detail(name, target, scan, base=None, sample=0):
     engine = get_engine(name)
     insp = sa.inspect(engine)
     out = LOCAL / "db" / name
@@ -217,7 +221,87 @@ def make_detail(name, target, scan, base=None):
     lines += ["", f"値の例は、{'全' if len(rows) < ROWS else '最初に取れた'} {len(rows)} 行から。"]
     path = out / (re.sub(r'[\\/:*?"<>|]', "_", target) + ".md")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if sample and rows:
+        lines += ["", f"data の最初の {min(sample, len(rows))} 行:", "", "| " + " | ".join(c["name"] for c in cs) + " |",
+                  "|" + "---|" * len(cs)]
+        lines += ["| " + " | ".join("NULL" if v is None else show(v) for v in row) + " |" for row in rows[:sample]]
     return "\n".join(lines)
+
+
+# ===== note =================================================================
+HEADS = ("## 列", "## 確かめたこと", "## 推測", "## 未確認")
+
+
+def note_path(it):
+    return LOCAL / "notes" / it["db"] / (re.sub(r'[\\/:*?"<>|]', "_", it["key"]) + ".md")
+
+
+def read_note(it):
+    p = note_path(it)
+    return p.read_text(encoding="utf-8").strip() if p.exists() else ""
+
+
+def summary(it):
+    """note の「一言で」と「検索用の word」"""
+    note = read_note(it)
+    got = [re.search(rf"^\W*{k}\W*[:：]\W*(.+)$", note, re.M) for k in ("一言で", "検索用の word")]
+    return [m[1].strip() if m else "" for m in got]
+
+
+def item_of(items, name, table):
+    for it in items:
+        same = it["table"] == table or "#" in it["key"] and \
+            re.fullmatch(re.escape(it["key"]).replace(r"\#", r"\d"), table, re.I)
+        if it["db"] == name and same:
+            return it
+
+
+def ask_note(items, word, scan):
+    hit = find_exact(items, word)
+    if len(hit) != 1:
+        print("table を1つに決められません。" + (" / ".join(f"{d}:{t}" for d, t in hit) or "word で探してから、出た名前を打ってください"))
+        return
+    name, table = hit[0]
+    it = item_of(items, name, table)
+    try:
+        text = make_detail(name, table, scan, it.get("base"), SAMPLE)
+    except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
+        print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
+        return
+    own = LOCAL / "note.md"                    # 自分で直した prompt があれば、そちらを使う
+    prompts = Path(__file__).resolve().parent.parent / "prompts"
+    prompt = (own if own.exists() else prompts / "note.md").read_text(encoding="utf-8").replace("{table}", f"{name}:{it['key']}")
+    old = read_note(it)
+    if old:
+        text += "\n\n---\n\n前に調べた note:\n\n" + old
+        prompt += (prompts / "note_update.md").read_text(encoding="utf-8")
+    send(text + "\n\n---\n\n" + prompt)
+    print("chat に paste してください。答えの note を copy したら、ここで s を打つと保存します")
+
+
+def save_note(items):
+    text = paste().replace("\r\n", "\n")
+    m = re.search(r"^(`{3,})\w*\n(# .*?)^\1\s*$", text, re.S | re.M) if not text.lstrip().startswith("# ") else None
+    note = (m[2] if m else text[max(text.find("# "), 0):]).strip()
+    head = re.match(r"# +(.+)", note)
+    title = re.sub(r"（.*", "", head[1]).strip() if head else ""
+    it = next((x for x in items if f"{x['db']}:{x['key']}".lower() == title.lower()), None)
+    if not it:
+        hit = find_exact(items, title) if title else []
+        it = item_of(items, *hit[0]) if len(hit) == 1 else None
+    if not it:
+        print("保存していません。copy したものの1行目が「# DB:table」になっていません")
+        return
+    lost = [h for h in HEADS if h not in note]
+    if lost:
+        print(f"保存していません。途中で切れているようです（{'、'.join(lost)} がない）。note 全体を copy してください")
+        return
+    p = note_path(it)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        p.with_suffix(".bak").write_text(p.read_text(encoding="utf-8"), encoding="utf-8")   # 1つ前を残す
+    p.write_text(note + "\n", encoding="utf-8")
+    print(f"保存しました: {p}\n  {summary(it)[0]}")
 
 
 # ===== 3. 打った文字に合わせて、clipboard に入れる ==========================
@@ -260,11 +344,15 @@ def find_exact(items, word):
 def by_db(items, field):
     out = []
     for name in dict.fromkeys(it["db"] for it in items):
-        out += ["", f"## DB: {name}", ""] + [it[field] for it in items if it["db"] == name]
+        out += ["", f"## DB: {name}", ""] + [it[field] + (f"｜note: {s}" if (s := summary(it)[0]) else "") for it in items if it["db"] == name]
     return "\n".join(out)
 
 
 def answer(items, text, scan):
+    if text.lower() == "s":
+        return save_note(items)
+    if text.lower().startswith("n "):
+        return ask_note(items, re.sub(r"\s*[:：]\s*", ":", text[2:].strip()), scan)
     if not text:
         body = by_db(items, "line")
         if len(body) > MAX_INDEX:
@@ -280,12 +368,12 @@ def answer(items, text, scan):
         hit = [h for hs in each for h in hs] if all(each) else []
     if not hit:
         words = text.lower().split()
-        found = [it for it in items if all(w in it["line"].lower() for w in words)]
+        found = [it for it in items if all(w in " ".join([it["line"], *summary(it)]).lower() for w in words)]
         if not found:
             print("見つかりません。別の word を打つか、Enter だけで一覧を chat に渡してください")
             return
         for it in found[:20]:
-            print(f"  {it['db']}:{it['table']}")
+            print(f"  {it['db']}:{it['table']}  {summary(it)[0]}".rstrip())
         if len(found) > 20:
             print(f"  ほか {len(found) - 20} 個")
         if len(found) > MAX_DETAIL:
@@ -295,8 +383,10 @@ def answer(items, text, scan):
     done = []
     for name, table in dict.fromkeys(hit):
         try:
-            base = next((it.get("base") for it in items if (it["db"], it["table"]) == (name, table)), None)
-            done.append(make_detail(name, table, scan, base))
+            it = item_of(items, name, table)
+            text = make_detail(name, table, scan, it.get("base"))
+            note = read_note(it)
+            done.append(text + (f"\n\n前に調べた note（「推測」は確かではない）:\n\n{note}" if note else ""))
         except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
             print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
     if done:
@@ -321,7 +411,7 @@ def main():
     print(f"{len(set(it['db'] for it in items))} 個の DB、{len(items)} 種類の table から探します")
     while True:
         try:
-            text = input("\ntable の名前か word（Enter だけ = 一覧、u = 一覧を作り直す、q = 終わる）: ").strip()
+            text = input("\ntable の名前か word（Enter = 一覧、n 名前 = 解釈させる、s = note を保存、u = 作り直す、q = 終わる）: ").strip()
         except (EOFError, KeyboardInterrupt):
             return
         if text.lower() == "q":
