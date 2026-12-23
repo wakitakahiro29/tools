@@ -51,6 +51,52 @@ def full(schema, table):
     return f"{schema}.{table}" if schema else table
 
 
+# ===== シノニム（SQL Server） ===============================================
+SYNONYM_SQL = """
+SELECT s.name, y.name, y.base_object_name, {cols}
+FROM sys.synonyms AS y
+JOIN sys.schemas AS s ON s.schema_id = y.schema_id
+{apply}
+WHERE COALESCE(CAST(OBJECTPROPERTYEX(y.object_id, 'BaseType') AS nvarchar(10)), 'U') IN ('U', 'V')
+ORDER BY {order}
+"""
+DESCRIBE = "OUTER APPLY sys.dm_exec_describe_first_result_set(" \
+           "N'SELECT * FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(y.name), NULL, 0) AS c"
+
+
+def synonyms(engine):
+    """{(schema, シノニム): (参照先, [(列, 型), ...])} を返す。table と view を指すものだけ"""
+    if engine.dialect.name != "mssql":
+        return {}
+    withcols = SYNONYM_SQL.format(cols="c.name, c.system_type_name", apply=DESCRIBE, order="s.name, y.name, c.column_ordinal")
+    nameonly = SYNONYM_SQL.format(cols="NULL, NULL", apply="", order="s.name, y.name")
+    for query in (withcols, nameonly):         # 列まで読めない環境では、名前だけにする
+        try:
+            with engine.connect() as con:
+                rows = con.exec_driver_sql(query).all()
+            break
+        except sa.exc.SQLAlchemyError:
+            rows = []
+    out = {}
+    for schema, syn, base, col, typ in rows:
+        cols = out.setdefault((schema, syn), (base, []))[1]
+        if col:
+            cols.append((col, typ))
+    return out
+
+
+def split_name(base):
+    """[db].[schema].[table] を (SQLAlchemy の schema, table) にする。別の server なら None"""
+    parts = [m[1].replace("]]", "]") if m[1] is not None else m[2]
+             for m in re.finditer(r"(?:^|\.)(?:\[((?:[^\]]|\]\])*)\]|([^.\[\]]*))", base)]
+    if len(parts) > 3:
+        return None
+    db, schema, table = [""] * (3 - len(parts)) + parts
+    q = lambda x: f"[{x}]" if "." in x else x
+    schema = q(schema or "dbo")
+    return (f"{q(db)}.{schema}" if db else schema), table
+
+
 # ===== 1. 一覧 =============================================================
 def make_index(name):
     engine = get_engine(name)
@@ -60,30 +106,42 @@ def make_index(name):
     default = insp.default_schema_name
     schemas = [s for s in insp.get_schema_names() if not SYSTEM.fullmatch(s)] or [default]
     lines, items, total = [], [], 0
+    syns = synonyms(engine)
+    schemas += [x for x in dict.fromkeys(k[0] for k in syns) if x not in schemas]
     for schema in schemas:
-        cols = try_(lambda: insp.get_multi_columns(schema=schema, kind=ObjectKind.ANY), None)
-        if cols is None:
-            print(f"注意: schema {schema} は読めませんでした", file=sys.stderr)
-            continue
-        notes = try_(lambda: insp.get_multi_table_comment(schema=schema, kind=ObjectKind.ANY), {})
+        cols, notes, tags = {}, {}, {}
+        for kind, tag in ((ObjectKind.TABLE, ""), (ObjectKind.ANY_VIEW, "（view）")):
+            got = try_(lambda: insp.get_multi_columns(schema=schema, kind=kind), None)
+            if got is None:
+                print(f"注意: {name} の schema {schema} に、読めないものがありました", file=sys.stderr)
+                continue
+            cols.update(got)
+            tags.update({t: tag for _, t in got})
+            notes.update(try_(lambda: insp.get_multi_table_comment(schema=schema, kind=kind), {}))
+        for (sch, syn), (base, cs) in syns.items():
+            if sch == schema:
+                cols[schema, syn] = [dict(name=c) for c, _ in cs]
+                tags[syn] = f"（シノニム → {base}）"
         # price_20240101, price_20240102, ... のような table は1行にまとめる
         groups = defaultdict(list)
         for (_, table), cs in sorted(cols.items()):
             key = re.sub(r"\d{4,8}", lambda m: "#" * len(m[0]), table)
-            groups[key, tuple(c["name"] for c in cs)].append((table, cs))
+            groups[key, re.sub(r"\d{4,8}", "#", tags[table]), tuple(c["name"] for c in cs)].append((table, cs))
         if not groups:
             continue
         lines += ["", f"## {schema}", ""]
-        for (key, _), members in groups.items():
+        for (key, _, _), members in groups.items():
             table, cs = members[-1]
             total += len(members)
             note = (notes.get((schema, table)) or {}).get("text")
             head = f"**{full(schema, table)}**" if len(members) == 1 else \
                 f"**{full(schema, key)}**（{len(members)} 個。例: {table}）"
-            body = ", ".join(c["name"] + (f"（{clean(c['comment'])}）" if c.get("comment") else "") for c in cs)
+            body = ", ".join(c["name"] + (f"（{clean(c['comment'])}）" if c.get("comment") else "") for c in cs) or "列は読めません"
+            head += tags[table]
             short = f"- {head}" + (f" {clean(note)}" if note else "")
             lines.append(f"{short}: {body}")
-            items.append(dict(db=name, table=full(schema, table), key=full(schema, key), short=short, line=lines[-1]))
+            items.append(dict(db=name, table=full(schema, table), key=full(schema, key), short=short, line=lines[-1],
+                              base=syns[schema, table][0] if (schema, table) in syns else None))
     if not total:
         raise RuntimeError("table が見つかりません。見る権限がないかもしれません")
     text = f"# DB {name} の table 一覧\n\n{datetime.date.today()} 時点、{total} 個。形は「table（説明）: 列」。\n" + "\n".join(lines) + "\n"
@@ -106,29 +164,36 @@ def show(v):
     return s[:30] + "…" if len(s) > 30 else s
 
 
-def make_detail(name, target, scan):
+def make_detail(name, target, scan, base=None):
     engine = get_engine(name)
     insp = sa.inspect(engine)
     out = LOCAL / "db" / name
     schema, _, table = target.rpartition(".")
     schema = schema or None
-    try:
-        cs = insp.get_columns(table, schema=schema)
-    except sa.exc.NoSuchTableError:
-        raise LookupError(f"table がありません: {target}")
-    pk = try_(lambda: insp.get_pk_constraint(table, schema=schema), {}).get("constrained_columns") or []
-    fks = try_(lambda: insp.get_foreign_keys(table, schema=schema), [])
-    index = try_(lambda: insp.get_indexes(table, schema=schema), [])
+    src = (schema, table)                      # 定義を読む相手。シノニムなら参照先
+    if base:
+        src = split_name(base)
+    cs = try_(lambda: insp.get_columns(src[1], schema=src[0]), None) if src else None
+    if cs is None and base:                    # 参照先を直接読めなければ、シノニムを通して列を読む
+        cs = [dict(name=c, type=typ) for c, typ in synonyms(engine).get((schema, table), (base, []))[1]]
+        src = None
+    if not cs:
+        raise LookupError("列を読めません（table がないか、見る権限がありません）")
+    pk, fks, index, note = [], [], [], None
+    if src:
+        pk = try_(lambda: insp.get_pk_constraint(src[1], schema=src[0]), {}).get("constrained_columns") or []
+        fks = try_(lambda: insp.get_foreign_keys(src[1], schema=src[0]), [])
+        index = try_(lambda: insp.get_indexes(src[1], schema=src[0]), [])
+        note = try_(lambda: insp.get_table_comment(src[1], schema=src[0]), {}).get("text")
     fast = {x["column_names"][0] for x in index if x.get("column_names")} | set(pk[:1])
-    note = try_(lambda: insp.get_table_comment(table, schema=schema), {}).get("text")
-    t = sa.table(table, *[sa.column(c["name"], c["type"]) for c in cs], schema=schema)
+    t = sa.table(table, *[sa.column(c["name"], None if isinstance(c["type"], str) else c["type"]) for c in cs], schema=schema)
 
-    lines = [f"# {name}:{target}（{engine.dialect.name}）", ""] + ([clean(note), ""] if note else [])
+    lines = [f"# {name}:{target}（{engine.dialect.name}）", ""] + ([f"シノニム。参照先: {base}", ""] if base else []) + ([clean(note), ""] if note else [])
     with engine.connect() as con:
         rows = con.execute(sa.select(t).limit(ROWS)).all()
         ranges = []
         for c in cs:
-            is_date = isinstance(c["type"], (sa.Date, sa.DateTime)) or re.search(r"date|ymd|日付|年月日|基準日", c["name"], re.I)
+            is_date = isinstance(c["type"], (sa.Date, sa.DateTime)) or re.match(r"date|smalldate", str(c["type"]), re.I) or re.search(r"date|ymd|日付|年月日|基準日", c["name"], re.I)
             if is_date and (scan or c["name"] in fast):
                 col = t.c[c["name"]]
                 lo = con.execute(sa.select(sa.func.min(col))).scalar()
@@ -163,8 +228,9 @@ def load_all(names, fresh=False):
         cache = LOCAL / "db" / name / "index.json"
         if cache.exists() and not fresh:
             got = json.loads(cache.read_text(encoding="utf-8"))
-            items += [{**it, "db": name} for it in got]
-            continue
+            if all("base" in it for it in got):    # 前の version の一覧（シノニムなし）なら作り直す
+                items += [{**it, "db": name} for it in got]
+                continue
         try:
             items += make_index(name)
         except (RuntimeError, sa.exc.SQLAlchemyError) as e:   # 1つがだめでも、ほかの DB は探す
@@ -229,7 +295,8 @@ def answer(items, text, scan):
     done = []
     for name, table in dict.fromkeys(hit):
         try:
-            done.append(make_detail(name, table, scan))
+            base = next((it.get("base") for it in items if (it["db"], it["table"]) == (name, table)), None)
+            done.append(make_detail(name, table, scan, base))
         except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
             print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
     if done:

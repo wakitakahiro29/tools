@@ -18,7 +18,7 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 
 準備: `utility/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `lib/db.py` の先頭）。
 
-`db.txt` には DB をいくつ書いてもよい。全部の DB から一度に探す。
+`db.txt` には DB をいくつ書いてもよい。全部の DB から一度に探す。table、view、シノニム（SQL Server）が対象。
 
 `Ctrl+Alt+D` を押して、次のどれかを打つ。結果は clipboard に入るので、chat に paste する。
 
