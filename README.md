@@ -21,6 +21,14 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 | Enter だけ | 全 table の一覧 |
 | `u` | （一覧を DB から作り直す） |
 
+notebook からも、同じ接続先と保存した password を使える。
+
+```python
+import sys; sys.path.append("../tools")   # notebook から見た tools の場所
+from dbmap import sql
+df = sql("SELECT TOP 10 * FROM price.daily")   # 2つ目の引数で db.txt の名前を選べる
+```
+
 ## 準備
 
 1. この repository を、project の `tools/` に置く

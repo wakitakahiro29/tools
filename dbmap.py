@@ -11,6 +11,12 @@
 一覧は table の定義だけを読む。詳しい説明は、その table から最大 1000 行を読む。DB に書き込みはしない。
 同じ content は tools/local/db/<名前>/ にも残る。
 
+notebook から使う:
+    import sys; sys.path.append("../tools")
+    from dbmap import sql
+    df = sql("SELECT TOP 10 * FROM price.daily")          # db.txt の最初の DB
+    df = sql("SELECT TOP 10 * FROM price.daily", "mkt")   # 名前で選ぶ
+
 接続先は、tools/local/db.txt に「名前 = URL」で書く。例:
     risk = mssql+pyodbc://SERVER/DATABASE?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes
     mkt  = oracle+oracledb://USER:{password}@HOST:1521/?service_name=NAME
@@ -75,6 +81,49 @@ def connect(name, url):
         else:
             print("次を run すると、password を毎回聞かなくなります: python -m pip install keyring")
     return engine
+
+
+def read_dbs():
+    conf = LOCAL / "db.txt"
+    LOCAL.mkdir(exist_ok=True)
+    if not conf.exists():
+        sys.exit(f"{LOCAL} に db.txt がありません。書き方:\n" + __doc__.split("例:")[1])
+    dbs = {}
+    for line in conf.read_text(encoding="utf-8-sig").splitlines():
+        if line.strip() and not line.lstrip().startswith("#"):
+            k, _, v = line.partition("=")
+            dbs[k.strip()] = v.strip()
+    if not dbs:
+        sys.exit("db.txt が空です")
+    return dbs
+
+
+def open_db(dbs, name):
+    if name not in dbs:
+        sys.exit(f"db.txt に {name} がありません。あるのは: {', '.join(dbs)}")
+    return connect(name, dbs[name])
+
+
+# ===== notebook から使う ====================================================
+_engines = {}
+
+
+def db(name=None):
+    """db.txt の名前で DB につなぐ（SQLAlchemy の engine を返す）。名前がなければ最初の行"""
+    try:
+        dbs = read_dbs()
+        name = name or next(iter(dbs))
+        if name not in _engines:
+            _engines[name] = open_db(dbs, name)
+    except SystemExit as e:
+        raise RuntimeError(e.code) from None
+    return _engines[name]
+
+
+def sql(query, name=None):
+    """SQL の結果を DataFrame で返す"""
+    import pandas as pd
+    return pd.read_sql(query, db(name))
 
 
 def clean(s):
@@ -246,23 +295,11 @@ def main():
     ap.add_argument("-s", "--schema", action="append", help="この schema だけを一覧にして、作り直す（何回でも書ける）")
     ap.add_argument("--scan", action="store_true", help="index のない日付の列も、期間を調べる（大きい table では遅い）")
     a = ap.parse_args()
-    conf = LOCAL / "db.txt"
-    LOCAL.mkdir(exist_ok=True)
-    if not conf.exists():
-        sys.exit(f"{LOCAL} に db.txt がありません。書き方:\n" + __doc__.split("例:")[1])
-    dbs = {}
-    for line in conf.read_text(encoding="utf-8-sig").splitlines():
-        if line.strip() and not line.lstrip().startswith("#"):
-            k, _, v = line.partition("=")
-            dbs[k.strip()] = v.strip()
-    if not dbs:
-        sys.exit("db.txt が空です")
+    dbs = read_dbs()
     name = a.db or next(iter(dbs))
     if not a.db and not a.text and len(dbs) > 1:
         name = input(f"どの DB？ {' / '.join(dbs)}（Enter だけなら {name}）: ").strip() or name
-    if name not in dbs:
-        sys.exit(f"db.txt に {name} がありません。あるのは: {', '.join(dbs)}")
-    engine = connect(name, dbs[name])
+    engine = open_db(dbs, name)
     out = LOCAL / "db" / name
     out.mkdir(parents=True, exist_ok=True)
     cache = out / "index.json"
