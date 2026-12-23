@@ -103,8 +103,11 @@ def tex(e):
         left, right = (x.get(M + "val", "") if x is not None else c for x, c in zip(ends, "()"))
         return left + ", ".join(tex(x) for x in e.findall(M + "e")) + right
     if tag == "acc":
-        name = {"\u0302": "hat", "\u0303": "tilde", "\u0304": "bar", "\u0305": "bar"}.get(prop("chr") or "\u0302", "hat")
-        return f"\\{name}{{{part('e')}}}"
+        c = prop("chr") or "\u0302"            # 指定なしは hat
+        name = {"\u0302": "hat", "^": "hat", "\u0303": "tilde", "~": "tilde", "\u0304": "bar", "\u0305": "bar",
+                "\u00af": "bar", "\u203e": "bar", "\u0307": "dot", "\u02d9": "dot", "\u0308": "ddot", "\u00a8": "ddot",
+                "\u20d7": "vec", "\u2192": "vec"}.get(c)
+        return f"\\{name}{{{part('e')}}}" if name else f"\\overset{{{c}}}{{{part('e')}}}"
     if tag == "bar":
         return f"\\bar{{{part('e')}}}"
     return "".join(map(tex, e))
