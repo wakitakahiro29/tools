@@ -1,10 +1,13 @@
 """複数の file を bundle して clipboard に入れる。使い方: python ctx.py list.txt
 
 list.txt には、1行に1つ path を書く（list.txt がある folder から見た path）。
+Word・Excel・PowerPoint・PDF・notebook も、そのまま書ける（readers.py が Markdown にする）。
 長いときは split して、全部を clipboard history（Win+V）に入れる。
 """
 import subprocess, sys, time
 from pathlib import Path
+
+from readers import load
 
 LIMIT = 10000  # 1回に paste する文字数
 
@@ -13,17 +16,10 @@ def copy(s):
     subprocess.run("clip", input=s.encode("utf-16"), check=True)
 
 
-def load(path):
-    if path.suffix == ".ipynb":
-        import jupytext
-        return jupytext.writes(jupytext.read(path), fmt="py:percent")
-    return path.read_text(encoding="utf-8")
-
-
 # 1. list の file を読んで bundle する
 base = Path(sys.argv[1]).parent
 out = []
-for p in Path(sys.argv[1]).read_text(encoding="utf-8").split("\n"):
+for p in load(sys.argv[1]).split("\n"):
     p = p.strip()
     if p:
         out.append(f'<file path="{p}">\n{load(base / p)}\n</file>')
