@@ -1,12 +1,12 @@
 """DB に何が入っているかの地図を Markdown で作る。
 
-1. python dbmap.py                      全 table の一覧（db/<名前>/index.md）
-2. python dbmap.py price.daily fx.rate  選んだ table の詳しい説明（db/<名前>/price.daily.md）
+1. python dbmap.py                      全 table の一覧（tools/db/<名前>/index.md）
+2. python dbmap.py price.daily fx.rate  選んだ table の詳しい説明（tools/db/<名前>/price.daily.md）
 
 1 は table の定義だけを読むので、data には触らない。
 2 は選んだ table から最大 1000 行を読む。どちらも DB に書き込みはしない。
 
-接続先は、run する folder の db.txt に「名前 = URL」で書く。例:
+接続先は、この file と同じ folder の db.txt に「名前 = URL」で書く。例:
     risk = mssql+pyodbc://SERVER/DATABASE?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes
     mkt  = oracle+oracledb://USER:{password}@HOST:1521/?service_name=NAME
 {password} と書いた所は、run するときに聞く（file には残らない）。
@@ -21,6 +21,7 @@ try:
 except ImportError:
     sys.exit("次を run してください: python -m pip install \"sqlalchemy>=2\"")
 
+HERE = Path(__file__).resolve().parent
 ROWS = 1000      # 例を探すために読む行数
 EXAMPLES = 5     # 列ごとに見せる値の数
 SYSTEM = re.compile(  # DB が自分で使う schema
@@ -159,9 +160,9 @@ def main():
     ap.add_argument("-s", "--schema", action="append", help="この schema だけ一覧にする（何回でも書ける）")
     ap.add_argument("--scan", action="store_true", help="index のない日付の列も、期間を調べる（大きい table では遅い）")
     a = ap.parse_args()
-    conf = Path("db.txt")
+    conf = HERE / "db.txt"
     if not conf.exists():
-        sys.exit("この folder に db.txt がありません。書き方:\n" + __doc__.split("例:")[1])
+        sys.exit(f"{HERE} に db.txt がありません。書き方:\n" + __doc__.split("例:")[1])
     dbs = {}
     for line in conf.read_text(encoding="utf-8-sig").splitlines():
         if line.strip() and not line.lstrip().startswith("#"):
@@ -172,7 +173,7 @@ def main():
         sys.exit(f"db.txt に {name} がありません。あるのは: {', '.join(dbs)}")
     engine = connect(name, dbs[name])
     insp = sa.inspect(engine)
-    out = Path("db") / name
+    out = HERE / "db" / name
     out.mkdir(parents=True, exist_ok=True)
     if a.tables:
         for t in a.tables:

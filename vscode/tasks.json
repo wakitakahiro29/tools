@@ -6,7 +6,6 @@
       "type": "process",
       "command": "python",
       "args": ["${workspaceFolder}/tools/ctx.py", "${file}"],
-      "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": [],
       "group": { "kind": "build", "isDefault": true }
     },
