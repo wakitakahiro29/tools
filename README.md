@@ -37,18 +37,15 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 note は `utility/local/notes/` に入る。保存した table は、note の「検索用の word」でも見つかり、詳しい説明にも note が付く。
 prompt を自分用に直すときは、`prompts/note.md` を `utility/local/note.md` に copy して書きかえる。
 
-## Cline に頼む
+## Cline に書かせる
 
-`setup.py` が root に置く `.clinerules` を、Cline が毎回読む。だから、短く頼むだけでよい。
+1. 自分で `var/ctx.txt` に、読ませたい file を書く
+2. Cline に頼む。例:「var の context を読んで、analysis.md に backtest の section を書いて」
 
-| 頼むこと | 起きること |
-|---|---|
-| 「mkt:price.daily の単位と定義を調べて note にして」 | script で確かめて、note を保存する |
-| 「var のボラティリティの件を chat に相談したい。context を作って」 | 要る file を選んで `ctx.txt` を書き、clipboard に入れる |
-| 「chat の答えを copy した。取り込んで」 | 答えを読んで、file との食い違いと直す案を出す |
-| 「var の status を直して」 | `status.md` を今の状態に書きなおす |
+Cline は list から context を作って読み、code や文章を書く。list は書きかえない。足りない file があれば、足してほしいと言ってくる。
+この決まりは、`setup.py` が root に置く `.clinerules` に書いてある（元は `prompts/clinerules.md`）。
 
-Cline は terminal の文字を読めないので、結果は file を通して渡す。
+DB の table も調べさせられる。例:「mkt:price.daily の単位と定義を調べて note にして」
 
 ## notebook で DB を使う
 

@@ -37,19 +37,19 @@ def short_error(out, script):
     return head + "error:\n" + "\n".join(mine + lines[last:][:15])
 
 
-def execute(path, ask=True):
+def execute(path, ask=True, args=(), timeout=TIMEOUT):
     """script を run して、出力の text を返す。DB は SELECT だけにする"""
     env = {**os.environ, "PYTHONPATH": str(LIB), "PYTHONIOENCODING": "utf-8", "UTILITY_READONLY": "1", "MPLBACKEND": "Agg"}
     if not ask:
         env["UTILITY_NOASK"] = "1"
     try:
-        r = subprocess.run([sys.executable, str(path)], cwd=path.parent, env=env, timeout=TIMEOUT,
+        r = subprocess.run([sys.executable, str(path), *args], cwd=path.parent, env=env, timeout=timeout, stdin=None if ask else subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip()
         if r.returncode:
             out = short_error(out, path.name) + "\n\n（error で止まりました）"
     except subprocess.TimeoutExpired as e:
-        out = (e.stdout or b"").decode("utf-8", "replace").strip() + f"\n\n（{TIMEOUT} 秒で終わらないので止めました）"
+        out = (e.stdout or b"").decode("utf-8", "replace").strip() + f"\n\n（{timeout} 秒で終わらないので止めました）"
     return out or "（何も print されませんでした）"
 
 
