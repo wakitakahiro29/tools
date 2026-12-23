@@ -23,9 +23,10 @@ def as_script(text):
 
 def short_error(out, script):
     """長い error の表示から、script の行と最後の message だけを残す"""
-    head, sep, tb = out.rpartition("Traceback (most recent call last):\n")
-    if not sep:
+    mark = "Traceback (most recent call last):\n"
+    if mark not in out:
         return out
+    head, tb = out.split(mark)[0], out.split(mark)[-1]   # 重なった error は最後のものだけ見る
     lines = tb.splitlines()
     last = max((i for i, l in enumerate(lines) if l.startswith("  ")), default=-1)
     for i, l in enumerate(lines):              # 最後の message は、字下げのない最初の行から
