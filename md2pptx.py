@@ -11,21 +11,31 @@ from lxml import etree
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.dml import MSO_THEME_COLOR
 from pptx.enum.text import MSO_ANCHOR
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
-from pptx.oxml.ns import qn
-from pptx.util import Emu, Pt
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls, qn
+from pptx.util import Emu, Inches, Pt
 
 # ---- 見た目の設定 ----------------------------------------------------------
-TITLE_PT = 26             # title の文字の大きさ（template がないときだけ使う）
-BODY_PT = [18, 16, 14]    # 本文 level 1, 2, 3 の大きさ（template がないときだけ使う）
-TABLE_RATIO = 0.78        # 表の文字の大きさ = 本文 × これ（入らなければ TABLE_MIN まで縮める）
+# 次の5つは template がないときだけ使う
+FONT = "Yu Gothic UI"
+MONO = "Consolas"
+TITLE_PT = 28
+BODY_PT = [20, 18, 16]    # 本文 level 1, 2, 3 の大きさ
+COLORS = dict(dk1="22262E", lt1="FFFFFF", dk2="1B2B4B", lt2="EEF2F7",   # 文字, 背景, 紺, 薄い青
+              accent1="2B6CB0", accent2="D9822B", accent3="3B8E7E",
+              accent4="8A5AA6", accent5="B5483A", accent6="7A869A", hlink="2B6CB0", folHlink="8A5AA6")
+
+TABLE_RATIO = 0.8         # 表の文字の大きさ = 本文 × これ（入らなければ TABLE_MIN まで縮める）
 TABLE_MAX = 18
 TABLE_MIN = 10
 CAPTION_PT = 12
 MIN_SCALE = 0.7           # 本文をどこまで縮めるか。これで入らなければ次の slide へ
 IMAGE_MIN = 0.4           # 画像に最低限あげる高さ（本文の領域に対する割合）
-GAP = Pt(8)
+GAP = Pt(10)
+INSET = Pt(7.2)            # 文章の box の内側の余白
 # ---------------------------------------------------------------------------
 
 FORMAT = "markdown+lists_without_preceding_blankline+east_asian_line_breaks+autolink_bare_uris"
@@ -243,6 +253,127 @@ def fix_headers(doc):
 
 
 # ===== 3. template の準備 ===================================================
+def set_fill(parent, color):
+    for tag in ("a:solidFill", "a:gradFill", "a:noFill"):
+        for e in parent.findall(qn(tag)):
+            parent.remove(e)
+    clr = f'<a:schemeClr val="{color}"/>' if color != "gray" else \
+        '<a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr>'
+    parent.insert(0, parse_xml(f'<a:solidFill {nsdecls("a")}>{clr}</a:solidFill>'))
+
+
+def default_design(prs):
+    """pandoc の標準 template を、16:9 の落ち着いた design に作り替える"""
+    master = prs.slide_master
+    k = 12192000 / prs.slide_width
+    prs.slide_width, prs.slide_height = 12192000, 6858000
+    for owner in (master, *prs.slide_layouts):
+        for x in owner.placeholders:
+            if x._element.spPr.xfrm is not None:
+                x.left, x.top, x.width, x.height = (int(v * k) for v in (x.left, x.top, x.width, x.height))
+
+    # 色と font
+    part = master.part.part_related_by(RT.THEME)
+    theme = etree.fromstring(part.blob)
+    scheme = theme.find(f".//{qn('a:clrScheme')}")
+    for name, rgb in COLORS.items():
+        e = scheme.find(qn("a:" + name))
+        for c in list(e):
+            e.remove(c)
+        etree.SubElement(e, qn("a:srgbClr"), val=rgb)
+    for tag in ("a:majorFont", "a:minorFont"):
+        fnt = theme.find(f".//{qn(tag)}")
+        for t in ("a:latin", "a:ea"):
+            fnt.find(qn(t)).set("typeface", FONT)
+        for e in fnt.findall(qn("a:font")):
+            if e.get("script") == "Jpan":
+                e.set("typeface", FONT)
+    part._blob = etree.tostring(theme, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+    # 文字の style
+    styles = master._element.find(qn("p:txStyles"))
+    t = styles.find(f"{qn('p:titleStyle')}/{qn('a:lvl1pPr')}")
+    t.set("algn", "l")
+    d = t.find(qn("a:defRPr"))
+    d.set("sz", str(TITLE_PT * 100))
+    d.set("b", "1")
+    set_fill(d, "tx2")
+    for i in range(9):
+        pr = styles.find(f"{qn('p:bodyStyle')}/{qn(f'a:lvl{i + 1}pPr')}")
+        if pr is None:
+            continue
+        pt = BODY_PT[min(i, len(BODY_PT) - 1)]
+        pr.set("marL", str(Pt(18 * (i + 1))))
+        pr.set("indent", str(-Pt(18)))
+        for e in list(pr):
+            if e.tag in (qn("a:lnSpc"), qn("a:spcBef"), qn("a:spcAft"), qn("a:buClr"), qn("a:buChar"), qn("a:buFont")):
+                pr.remove(e)
+        head = parse_xml(f'''<a:x {nsdecls("a")}><a:lnSpc><a:spcPct val="110000"/></a:lnSpc>
+            <a:spcBef><a:spcPts val="{600 if i == 0 else 300}"/></a:spcBef>
+            <a:buClr><a:schemeClr val="accent1"/></a:buClr><a:buFont typeface="Arial"/>
+            <a:buChar char="{"•" if i % 2 == 0 else "–"}"/></a:x>''')
+        for n, e in enumerate(list(head)):
+            pr.insert(n, e)
+        pr.find(qn("a:defRPr")).set("sz", str(pt * 100))
+
+    def move(owner, idx, x, y, w, h, anchor=None, **font):
+        for s in owner.placeholders:
+            ty = s.placeholder_format.type
+            same = s.placeholder_format.idx == idx if owner is not master else str(ty).startswith(("TITLE", "BODY")[idx])
+            if not same:
+                continue
+            s.left, s.top, s.width, s.height = Inches(x), Inches(y), Inches(w), Inches(h)
+            body = s._element.txBody
+            if anchor:
+                body.find(qn("a:bodyPr")).set("anchor", anchor)
+            if font:
+                lst = body.find(qn("a:lstStyle"))
+                new = parse_xml(f'''<a:lstStyle {nsdecls("a")}><a:lvl1pPr marL="0" indent="0" algn="l"><a:buNone/>
+                    <a:defRPr sz="{font["pt"] * 100}" b="{font.get("bold", 0)}" cap="none"><a:solidFill>
+                    <a:schemeClr val="{font["color"]}"/></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>''')
+                body.replace(lst, new)
+
+    def background(owner, color):
+        c = owner._element.cSld
+        for e in c.findall(qn("p:bg")):
+            c.remove(e)
+        c.insert(0, parse_xml(f'''<p:bg {nsdecls("p", "a")}><p:bgPr><a:solidFill><a:schemeClr val="{color}"/>
+            </a:solidFill><a:effectLst/></p:bgPr></p:bg>'''))
+
+    # 配置
+    title, body = (0.6, 0.4, 12.13, 0.9), (0.6, 1.5, 12.13, 5.25)
+    move(master, 0, *title, "ctr")
+    move(master, 1, *body)
+    for lay in prs.slide_layouts:
+        if lay.name == "Title Slide":
+            background(lay, "tx2")
+            move(lay, 0, 0.9, 1.7, 11.5, 2.1, "b", pt=40, bold=1, color="bg1")
+            move(lay, 1, 0.9, 4.0, 11.5, 1.5, "t", pt=20, color="bg2")
+            continue
+        if lay.name == "Section Header":
+            background(lay, "bg2")
+            move(lay, 0, 0.9, 2.6, 11.5, 1.6, "ctr", pt=36, bold=1, color="tx2")
+            move(lay, 1, 0.9, 4.3, 11.5, 1.2, "t", pt=20, color="tx1")
+        elif lay.name in ("Title and Content", "Two Content", "Comparison", "Title Only"):
+            move(lay, 0, *title)
+            if lay.name == "Title and Content":
+                move(lay, 1, *body)
+            if lay.name == "Two Content":
+                move(lay, 1, 0.6, 1.5, 5.87, 5.25)
+                move(lay, 2, 6.87, 1.5, 5.87, 5.25)
+                for s in lay.placeholders:      # 列だけ文字が大きくなるのを防ぐ
+                    if s.placeholder_format.idx in (1, 2):
+                        body_ = s._element.txBody
+                        body_.replace(body_.find(qn("a:lstStyle")), etree.Element(qn("a:lstStyle")))
+        # slide 番号（placeholder ではなく layout に直接書くので、全 slide に出る）
+        lay.shapes._spTree.append(parse_xml(f'''<p:sp {nsdecls("p", "a")}><p:nvSpPr><p:cNvPr id="90" name="Page"/>
+            <p:cNvSpPr txBox="1"/><p:nvPr userDrawn="1"/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{Inches(11.73)}" y="{Inches(6.95)}"/>
+            <a:ext cx="{Inches(1)}" cy="{Inches(0.3)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+            <p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="r"/>
+            <a:fld id="{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}" type="slidenum"><a:rPr lang="ja-JP" sz="1100">
+            <a:solidFill><a:schemeClr val="accent6"/></a:solidFill></a:rPr><a:t>‹#›</a:t></a:fld></a:p></p:txBody></p:sp>'''))
+
+
 def prepare_reference(pandoc, template, path):
     if template:
         prs = Presentation(str(template))
@@ -252,13 +383,7 @@ def prepare_reference(pandoc, template, path):
                 lay._element.cSld.set("name", LAYOUT_JA[key])
     else:
         prs = Presentation(io.BytesIO(run([pandoc, "--print-default-data-file", "reference.pptx"])))
-        styles = prs.slide_master._element.find(qn("p:txStyles"))
-        for i in range(9):
-            d = styles.find(f"{qn('p:bodyStyle')}/{qn(f'a:lvl{i + 1}pPr')}/{qn('a:defRPr')}")
-            if d is not None:
-                d.set("sz", str(BODY_PT[min(i, len(BODY_PT) - 1)] * 100))
-        d = styles.find(f"{qn('p:titleStyle')}/{qn('a:lvl1pPr')}/{qn('a:defRPr')}")
-        d.set("sz", str(TITLE_PT * 100))
+        default_design(prs)
     prs.part._element.get_or_add_sldIdLst()  # これがない template だと pandoc が slide を登録しない
     prs.save(path)
 
@@ -293,7 +418,7 @@ class Styles:
         body = prs.slide_master._element.find(f"{qn('p:txStyles')}/{qn('p:bodyStyle')}")
         for lvl in body:
             self.lst.append(copy.deepcopy(lvl))
-        self.size, self.mar = [18] * 9, [0] * 9
+        self.size, self.mar, self.line = [18] * 9, [0] * 9, [1.0] * 9
         sources = [body]
         try:
             lay = shape._base_placeholder
@@ -306,6 +431,9 @@ class Styles:
                 if pr is None:
                     continue
                 self.mar[i] = int(pr.get("marL", self.mar[i]))
+                ln = pr.find(f"{qn('a:lnSpc')}/{qn('a:spcPct')}")
+                if ln is not None:
+                    self.line[i] = int(ln.get("val").rstrip("%")) / 100000
                 d = pr.find(qn("a:defRPr"))
                 if d is not None and d.get("sz"):
                     self.size[i] = int(d.get("sz")) / 100
@@ -316,7 +444,7 @@ class Styles:
         lvl = int(pr.get("lvl", 0)) if pr is not None else 0
         mar = int(pr.get("marL", self.mar[lvl])) if pr is not None else self.mar[lvl]
         pt = self.size[lvl] * scale
-        return int(Pt(pt) * (1.2 * n_lines(p, pt, width - mar - Pt(16)) + 0.35))
+        return int(Pt(pt) * (1.25 * self.line[lvl] * n_lines(p, pt, width - mar - Pt(16)) + 0.35))
 
 
 def unwrap_math(slide):
@@ -348,7 +476,7 @@ class Builder:
         self.cache = {}
 
     # --- 部品 ---
-    def para(self, slide, cell, pt, align=None):
+    def para(self, slide, cell, pt, align=None, color=None, bold=False):
         """pandoc が作った段落（数式や太字を含む）を copy する"""
         src_part, p = self.cells[cell]
         p = copy.deepcopy(p)
@@ -366,6 +494,10 @@ class Builder:
                 rpr = etree.Element(qn("a:rPr"))
                 r.insert(1 if r.tag == M + "r" and r.find(M + "rPr") is not None else 0, rpr)
             rpr.set("sz", str(int(pt * 100)))
+            if bold:
+                rpr.set("b", "1")
+            if color and r.find(f"{qn('a:rPr')}/{qn('a:hlinkClick')}") is None:
+                set_fill(rpr, color)
         self.relink(p, src_part, slide.part)
         return p
 
@@ -438,13 +570,13 @@ class Builder:
         k = min(w / pw, h / ph)
         return int(pw * k), int(ph * k)
 
-    def draw_images(self, slide, row, x, y, W, H):
+    def draw_images(self, slide, row, x, y, W, H, top_align=False):
         w = (W - GAP * (len(row) - 1)) // len(row)
         cap = max(self.caption_h(o, w) for o in row)
         for i, o in enumerate(row):
             x0 = x + i * (w + GAP)
             pw, ph = self.fit(o, w, max(H - cap, Pt(20)))
-            top = y + max(H - cap - ph, 0) // 2
+            top = y + (Pt(6) if top_align else max(H - cap - ph, 0) // 2)
             left = x0 + (w - pw) // 2
             pic = self.picture(o)
             if pic:
@@ -458,12 +590,12 @@ class Builder:
                 box.line.color.rgb = RGBColor(200, 0, 0)
             if o["caption"] is not None:
                 self.textbox(slide, (x0, top + ph, w, self.caption_h(o, w)),
-                             [self.para(slide, o["caption"], CAPTION_PT, "ctr")])
+                             [self.para(slide, o["caption"], CAPTION_PT, "ctr", "gray")])
 
     # --- 表 ---
     def table_plan(self, obj, pt, W):
         """列の幅と行の高さを、中身の長さから決める"""
-        pad = Pt(14)
+        pad = Pt(22)
         nat, low = [0] * obj["ncol"], [0] * obj["ncol"]
         for row in obj["rows"]:
             for j, c in enumerate(row[:obj["ncol"]]):
@@ -473,6 +605,7 @@ class Builder:
                 low[j] = max(low[j], max(map(width_em, words)) * 1.1 * Pt(pt) + pad)
         nat = [max(a, b) for a, b in zip(nat, low)]
         if sum(nat) <= W:
+            W = min(W, max(sum(nat) * 1.5, W * 0.6))   # 小さい表を横に伸ばしすぎない
             cols = [n * W / sum(nat) for n in nat]
         elif sum(low) >= W:
             cols = [n * W / sum(low) for n in low]
@@ -481,7 +614,7 @@ class Builder:
             cols = [b + (a - b) * k for a, b in zip(nat, low)]
         cols = [int(c) for c in cols]
         rows = [int(Pt(pt) * 1.35 * max([n_lines(self.cells[c][1], pt, cols[j] - pad)
-                                        for j, c in enumerate(r[:obj["ncol"]])] or [1]) + Pt(7)) for r in obj["rows"]]
+                                        for j, c in enumerate(r[:obj["ncol"]])] or [1]) + Pt(10)) for r in obj["rows"]]
         return cols, rows
 
     def table_h(self, obj, pt, W):
@@ -490,11 +623,12 @@ class Builder:
     def draw_table(self, slide, obj, pt, x, y, W):
         cap = self.caption_h(obj, W)
         if cap:
-            self.textbox(slide, (x, y, W, cap), [self.para(slide, obj["caption"], CAPTION_PT, "ctr")])
+            self.textbox(slide, (x, y, W, cap), [self.para(slide, obj["caption"], CAPTION_PT, "l", "gray")])
         cols, rows = self.table_plan(obj, pt, W)
         gf = slide.shapes.add_table(len(rows), len(cols), int(x), int(y + cap), sum(cols), sum(rows))
         tbl = gf.table
-        tbl.first_row = obj["head"] > 0
+        tbl.first_row, tbl.horz_banding = obj["head"] > 0, False
+        tbl._tbl.tblPr.find(qn("a:tableStyleId")).text = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"  # style なし
         for j, c in enumerate(cols):
             tbl.columns[j].width = Emu(c)
         for i, h in enumerate(rows):
@@ -505,17 +639,33 @@ class Builder:
                 vals = ["".join(p_lines(self.cells[r[j]][1])).strip() for r in obj["rows"][obj["head"]:] if j < len(r)]
                 vals = [v for v in vals if v]
                 num = vals and all(re.fullmatch(r"[-+−△▲(]?[¥$]?[\d,.]+\)?\s*(%|bp|bps|円|億円)?|[-–—]", v) for v in vals)
-                a = "r" if num and any(re.search(r"\d", v) for v in vals) else "l"
+                year = vals and all(re.fullmatch(r"(19|20)\d\d", v) for v in vals)
+                a = "r" if num and not year and any(re.search(r"\d", v) for v in vals) else "l"
             for i, r in enumerate(obj["rows"]):
                 cell = tbl.cell(i, j)
-                cell.margin_left = cell.margin_right = Pt(6)
-                cell.margin_top = cell.margin_bottom = Pt(3)
+                cell.margin_left = cell.margin_right = Pt(10)
+                cell.margin_top = cell.margin_bottom = Pt(4)
                 cell.vertical_anchor = MSO_ANCHOR.MIDDLE
                 if j < len(r):
                     body = cell._tc.get_or_add_txBody()
                     for p in body.findall(qn("a:p")):
                         body.remove(p)
-                    body.append(self.para(slide, r[j], pt, a))
+                    body.append(self.para(slide, r[j], pt, a, "tx2" if i < obj["head"] else None, i < obj["head"]))
+                self.rule(cell, i, len(rows), obj["head"])
+
+    @staticmethod
+    def rule(cell, i, n, head):
+        """横線だけの表にする。header の下は太く、行の間は細く"""
+        pr = cell._tc.get_or_add_tcPr()
+        for tag, edge in (("a:lnT", i), ("a:lnB", i + 1)):
+            strong = edge == head and head > 0
+            color = '<a:schemeClr val="accent1"/>' if strong else \
+                '<a:schemeClr val="bg1"><a:lumMod val="82000"/></a:schemeClr>'
+            fill = "<a:noFill/>" if edge == 0 else f"<a:solidFill>{color}</a:solidFill>"
+            pr.append(parse_xml(f'<{tag} {nsdecls("a")} w="{Pt(1.5) if strong else Pt(0.75)}">{fill}</{tag}>'))
+        if i < head:
+            cell.fill.solid()
+            cell.fill.fore_color.theme_color = MSO_THEME_COLOR.BACKGROUND_2
 
     # --- 1つの領域に、書いた順に上から置く ---
     def seg_h(self, seg, scale, W, H):
@@ -523,7 +673,7 @@ class Builder:
         if kind == "text":
             return sum(self.st.height(p, scale, W) for p in v) + Pt(8)
         if kind == "table":
-            return self.table_h(v, self.table_pt(scale), W)
+            return self.table_h(v, self.table_pt(scale), W - 2 * INSET) + Pt(4)
         return min(self.image_h(v, W), H * IMAGE_MIN)
 
     def table_pt(self, scale):
@@ -542,7 +692,7 @@ class Builder:
                 if self.seg_h(text, MIN_SCALE, half, H) <= H:
                     first = segs[0][0] == "text"
                     self.place(slide, (x if first else x + half + 2 * GAP, y, half, H), [text], holder, False, src)
-                    self.draw_images(slide, img, x + half + 2 * GAP if first else x, y, half, H)
+                    self.draw_images(slide, img, x + half + 2 * GAP if first else x, y, half, H - Pt(6), True)
                     return []
         total = lambda ss, s: sum(self.seg_h(g, s, W, H) for g in ss) + GAP * (len(ss) - 1)
         scale, rest = 1.0, []
@@ -578,7 +728,7 @@ class Builder:
                 else:
                     self.textbox(slide, (x, y, W, h), g[1], self.st.lst, scale)
             elif g[0] == "table":
-                self.draw_table(slide, g[1], self.table_pt(scale), x, y, W)
+                self.draw_table(slide, g[1], self.table_pt(scale), x + INSET, y, W - 2 * INSET)
             else:
                 self.draw_images(slide, g[1], x, y, W, h)
             y += h + GAP
@@ -607,7 +757,7 @@ class Builder:
                     rest[0:1] = [("text", g[1][k:])] if g[1][k:] else []
             elif g[0] == "table":
                 t = g[1]
-                hs = self.table_plan(t, self.table_pt(scale), W)[1]
+                hs = self.table_plan(t, self.table_pt(scale), W - 2 * INSET)[1]
                 used, k = self.caption_h(t, W) + sum(hs[:t["head"]]), t["head"]
                 while k < len(hs) and used + hs[k] <= room:
                     used += hs[k]
@@ -733,7 +883,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         ref, raw = Path(tmp) / "ref.pptx", Path(tmp) / "raw.pptx"
         prepare_reference(pandoc, template, ref)
-        run([pandoc, "-f", "json", "-t", "pptx", "--slide-level", str(level), "--reference-doc", str(ref),
+        run([pandoc, "-f", "json", "-t", "pptx", "--slide-level", str(level), "--reference-doc", str(ref), "-V", f"monofont={MONO}",
              "-o", str(raw)], input=json.dumps(doc).encode("utf-8"))
         prs = Presentation(str(raw))
 
