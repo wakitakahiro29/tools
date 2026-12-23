@@ -6,6 +6,8 @@
 | `ctx.py` | list（txt）に書いた file を bundle して clipboard に入れる。Word・Excel・PowerPoint・PDF・notebook も読める | txt を開いて `Ctrl+Alt+C` |
 | `dbmap.py` | DB に何が入っているかの地図を Markdown で作る | なし（下を見る） |
 
+list（txt）はどの folder に置いてもよい。中の path は project の root から書く（VS Code の「Copy Relative Path」をそのまま paste できる）。
+
 ## DB の地図
 
 1. `tools/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `dbmap.py` の先頭）
