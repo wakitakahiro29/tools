@@ -16,7 +16,7 @@
       "type": "process",
       "command": "python",
       "args": [
-        "${workspaceFolder}/utility/tools/md2pptx.py",
+        "${workspaceFolder}/utility/tools/md_to_pptx.py",
         "${file}"
       ],
       "problemMatcher": []

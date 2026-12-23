@@ -1,4 +1,4 @@
-"""Markdown -> PowerPoint。使い方: python md2pptx.py slides.md [-t template.pptx] [-o out.pptx]
+"""Markdown -> PowerPoint。使い方: python md_to_pptx.py slides.md [-t template.pptx] [-o out.pptx]
 
 pandoc  : 見出し・文章・箇条書き・数式・code・notes・template を担当
 この file: 表と画像の配置、文字の縮小、あふれた分の「続き」slide を担当

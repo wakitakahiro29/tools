@@ -29,7 +29,7 @@
 {python} utility/tools/dbmap.py --out utility/local/out/db-2.md mkt:price.daily
 
 # md から PowerPoint を作る（同じ folder にできる）
-{python} utility/tools/md2pptx.py <md>
+{python} utility/tools/md_to_pptx.py <md>
 ```
 
 # 進め方
