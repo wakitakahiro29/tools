@@ -39,8 +39,8 @@ prompt を自分用に直すときは、`prompts/note.md` を `utility/local/not
 
 ## Cline に書かせる
 
-1. 自分で `var/ctx.txt` に、読ませたい file を書く
-2. Cline に頼む。例:「var の context を読んで、analysis.md に backtest の section を書いて」
+1. 読ませたい file の list を、好きな場所の txt に書く
+2. session の始めに、その path を Cline に渡して頼む。例:「var\ctx.txt　analysis.md に backtest の section を書いて」
 
 Cline は list から context を作って読み、code や文章を書く。list は書きかえない。足りない file があれば、足してほしいと言ってくる。
 この決まりは、`setup.py` が root に置く `.clinerules` に書いてある（元は `prompts/clinerules.md`）。

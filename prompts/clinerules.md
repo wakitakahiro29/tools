@@ -7,10 +7,10 @@
 
 ```
 # context を作る（Word・Excel・PDF・notebook も Markdown になる）
-{python} utility/tools/ctx.py --read --out utility/local/out/ctx-1.md <model>/ctx.txt
+{python} utility/tools/ctx.py --read --out utility/local/out/ctx-1.md <list の path>
 
 # script を run する
-{python} utility/tools/run.py utility/local/out/run-1.txt <model>/script.py
+{python} utility/tools/run.py utility/local/out/run-1.txt <script の path>
 
 # DB: word で table を探す / 列・期間・値の例・前の note を見る
 {python} utility/tools/dbmap.py --out utility/local/out/db-1.md 株価
@@ -22,7 +22,7 @@
 
 # 進め方
 
-- `<model>/ctx.txt` は、読むべき file を人が選んだ list。仕事はこの context を読むことから始める
+- session の始めに、人が list（txt）の path を渡す。list は、読むべき file を人が選んだもの。まず context を作って読む
 - ほかの file が要るときは、自分で探さず、list に足すよう頼む。DB は自由に調べてよい
 - DB の列名や説明だけでは、単位と定義が決まらないことが多い。note になければ、`utility/prompts/cline_db.md` の方法で data から確かめ、note に残す
 
