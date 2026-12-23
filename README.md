@@ -4,16 +4,22 @@
 |---|---|---|
 | `md2pptx.py` | Markdown から PowerPoint を作る（md と同じ folder にできる） | md を開いて `Ctrl+Alt+S` |
 | `ctx.py` | list（txt）に書いた file を bundle して clipboard に入れる。Word・Excel・PowerPoint・PDF・notebook も読める | txt を開いて `Ctrl+Alt+C` |
-| `dbmap.py` | DB に何が入っているかの地図を Markdown で作る | なし（下を見る） |
+| `dbmap.py` | DB の中から、欲しい data がある table を探す | `Ctrl+Alt+D` |
 
 list（txt）はどの folder に置いてもよい。中の path は project の root から書く（VS Code の「Copy Relative Path」をそのまま paste できる）。
 
-## DB の地図
+## DB から data を探す
 
-1. `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `dbmap.py` の先頭）
-2. `python tools/dbmap.py` で、全 table の一覧 `tools/local/db/名前/index.md` ができる
-3. `index.md` を chat に渡して「〇〇の data はどの table？」と聞く
-4. `python tools/dbmap.py price.daily` で、その table の列・期間・値の例ができる
+準備: `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `dbmap.py` の先頭）。
+
+`Ctrl+Alt+D` を押して、次のどれかを打つ。結果は clipboard に入るので、chat に paste する。
+
+| 打つもの | clipboard に入るもの |
+|---|---|
+| `株価` のような word | 合う table（5個までなら詳しい説明） |
+| `price.daily` のような table の名前 | 型・期間・値の例 |
+| Enter だけ | 全 table の一覧 |
+| `u` | （一覧を DB から作り直す） |
 
 ## 準備
 

@@ -6,17 +6,11 @@ Word・Excel・PowerPoint・PDF・notebook も、そのまま書ける（readers
 同じ content は、local/context.md にも残る。
 長いときは split して、全部を clipboard history（Win+V）に入れる。
 """
-import subprocess, sys, time
+import sys
 from pathlib import Path
 
+from clip import send
 from readers import load
-
-LIMIT = 10000  # 1回に paste する文字数
-
-
-def copy(s):
-    subprocess.run("clip", input=s.encode("utf-16"), check=True)
-
 
 # 1. list の file を読んで bundle する
 root = Path(__file__).resolve().parent.parent
@@ -31,15 +25,5 @@ local = Path(__file__).resolve().parent / "local"
 local.mkdir(exist_ok=True)
 (local / "context.md").write_text(text, encoding="utf-8")
 
-# 2. split して clipboard history に入れる
-parts = [text[i:i + LIMIT] for i in range(0, len(text), LIMIT)]
-n = len(parts)
-for k in range(n, 0, -1):  # 後ろから copy して、1 を一番上にする
-    part = parts[k - 1]
-    if k < n:
-        part = f"資料 {k}/{n} です。まだ続くので「OK」とだけ答えて。\n\n{part}"
-    elif n > 1:
-        part = f"資料 {k}/{n} です。これで全部です。\n\n{part}"
-    copy(part)
-    print(f"{k}/{n} copied")
-    time.sleep(1)  # 速すぎると history に残らないことがある
+# 2. clipboard に入れる
+send(text)

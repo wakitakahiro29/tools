@@ -10,5 +10,10 @@
     "command": "workbench.action.tasks.runTask",
     "args": "copy context",
     "when": "editorTextFocus && resourceExtname == .txt"
+  },
+  {
+    "key": "ctrl+alt+d",
+    "command": "workbench.action.tasks.runTask",
+    "args": "find data"
   }
 ]
