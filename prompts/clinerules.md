@@ -3,6 +3,12 @@
 - terminal の出力はあなたに届かない。下の command は結果を file に書くので、それを読む。最後の行が「（終わり）」なら完了
 - 出力の file は `utility/local/out/` に、毎回新しい番号で作る。途中の file もここに置く
 
+# folder
+
+- `doc*/`: model ごとの folder。直下の md が文書
+- `doc*/analysis/YYYYMMDD/`: その日の分析 notebook。新しい notebook は、今日の日付の folder に作る
+- `doc*/asset/`: 完成品。頼まれたときだけ変える
+
 # command（project の root で run）
 
 ```

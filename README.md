@@ -53,10 +53,9 @@ table を調べること自体も頼める。例:「mkt:price.daily の単位と
 
 ## notebook で DB を使う
 
-同じ接続先と、保存した password を使える。sample は `sample/db_sample.ipynb`。
+同じ接続先と、保存した password を使える。`setup.py` を run した Python なら、どの folder の notebook でも import できる。sample は `sample/db_sample.ipynb`。
 
 ```python
-import sys; sys.path.append("../utility/lib")   # notebook から見た lib の場所
 from db import get_engine
 engine = get_engine("risk")
 ```

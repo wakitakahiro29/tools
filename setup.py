@@ -2,12 +2,12 @@
 
     python utility/setup.py
 
-1. library を入れる
+1. library を入れる。どこからでも `from db import get_engine` と書けるようにする
 2. VS Code の user 設定に、task と shortcut を足す（前の file は .bak に残す）
 3. project の root に .clinerules を置く
 4. DB の接続先を聞いて、utility/local/db.txt に書く
 """
-import json, os, re, shutil, subprocess, sys
+import json, locale, os, re, shutil, site, subprocess, sys, sysconfig
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
@@ -35,6 +35,16 @@ def install():
         print("  入らない library がありました。上の message を見てください。続きは進めます")
     else:
         print("  OK")
+    # Python が起動のときに読む file に、lib の場所を書く
+    for folder in (sysconfig.get_path("purelib"), site.getusersitepackages()):
+        try:
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            Path(folder, "utility.pth").write_text(str(HOME / "lib") + "\n", encoding=locale.getpreferredencoding(False))
+            print("  OK: from db import get_engine がどこからでも使えます")
+            return
+        except OSError:
+            continue
+    print("  lib の場所を登録できませんでした。notebook では sys.path.append を使ってください")
 
 
 # ===== 2. VS Code ===========================================================

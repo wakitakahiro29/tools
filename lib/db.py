@@ -1,6 +1,5 @@
 """DB につなぐ。notebook や自分の code から import して使う。
 
-    import sys; sys.path.append("../utility/lib")   # notebook から見た lib の場所
     from db import get_engine
     engine = get_engine("risk")               # db.txt の名前。なければ最初の行
 
