@@ -12,6 +12,10 @@
 # script を run する
 {python} utility/tools/run.py utility/local/out/run-1.txt <script の path>
 
+# notebook: open で utility/local/nb/ に .py ができる → それを書く → run で notebook に戻して全 cell を run
+{python} utility/tools/nb.py open <notebook の path> utility/local/out/nb-1.txt
+{python} utility/tools/nb.py run <notebook の path> utility/local/out/nb-2.txt
+
 # DB: word で table を探す / 列・期間・値の例・前の note を見る
 {python} utility/tools/dbmap.py --out utility/local/out/db-1.md 株価
 {python} utility/tools/dbmap.py --out utility/local/out/db-2.md mkt:price.daily
@@ -22,12 +26,13 @@
 
 # 進め方
 
-- session の始めに、人が list（txt）の path を渡す。list は、読むべき file を人が選んだもの。まず context を作って読む
+- session の始めに、人が list（txt）の path を渡す。list は、読むべき file を人が選んだもの。まず context を作って、できた file を全部読む
 - ほかの file が要るときは、自分で探さず、list に足すよう頼む。DB は自由に調べてよい
 - DB の列名や説明だけでは、単位と定義が決まらないことが多い。note になければ、`utility/prompts/cline_db.md` の方法で data から確かめ、note に残す
 
 # code
 
+- 分析は notebook に書く。`.ipynb` は直接書かず、必ず `nb.py` を通す。新しい notebook も open から始める
 - DB: `from db import get_engine`（`utility/lib/db.py`）、`get_engine("mkt")`。SELECT だけが通る
 
 # 文章
