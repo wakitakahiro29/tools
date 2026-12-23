@@ -11,16 +11,18 @@
 一覧は table の定義だけを読む。詳しい説明は、その table から最大 1000 行を読む。DB に書き込みはしない。
 同じ content は tools/local/db/<名前>/ にも残る。
 
-接続先の書き方は db.py の先頭を見る。
+接続先の書き方は lib/db.py の先頭を見る。
 """
 import argparse, datetime, json, re, sys
 from collections import defaultdict
-import sqlalchemy as sa
-from sqlalchemy.engine.reflection import ObjectKind
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from clip import send
 from db import LOCAL, open_db, read_dbs
 
+import sqlalchemy as sa
+from sqlalchemy.engine.reflection import ObjectKind
 
 ROWS = 1000      # 例を探すために読む行数
 EXAMPLES = 5     # 列ごとに見せる値の数

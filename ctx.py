@@ -9,6 +9,7 @@ Word・Excel・PowerPoint・PDF・notebook も、そのまま書ける（readers
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from clip import send
 from readers import load
 

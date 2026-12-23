@@ -6,13 +6,17 @@
 | `ctx.py` | list（txt）に書いた file を bundle して clipboard に入れる。Word・Excel・PowerPoint・PDF・notebook も読める | txt を開いて `Ctrl+Alt+C` |
 | `dbmap.py` | DB の中から、欲しい data がある table を探す | `Ctrl+Alt+D` |
 
-shortcut で動かす tool は上の3つ。`db.py` は notebook から import する部品、`clip.py` と `readers.py` は tool の中で使う部品。
+| 場所 | 入っているもの |
+|---|---|
+| 一番上 | shortcut で動かす tool（上の3つ） |
+| `lib/` | import する部品。`db.py` は notebook から使う。`clip.py` と `readers.py` は tool が使う |
+| `local/` | 自分の設定と、自動でできる file |
 
 list（txt）はどの folder に置いてもよい。中の path は project の root から書く（VS Code の「Copy Relative Path」をそのまま paste できる）。
 
 ## DB から data を探す
 
-準備: `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `db.py` の先頭）。
+準備: `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `lib/db.py` の先頭）。
 
 `Ctrl+Alt+D` を押して、次のどれかを打つ。結果は clipboard に入るので、chat に paste する。
 
@@ -28,7 +32,7 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 同じ接続先と、保存した password を使える。sample は `sample/db_sample.ipynb`。
 
 ```python
-import sys; sys.path.append("../tools")   # notebook から見た tools の場所
+import sys; sys.path.append("../tools/lib")   # notebook から見た lib の場所
 from db import get_engine
 engine = get_engine("risk")
 ```

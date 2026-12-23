@@ -1,6 +1,6 @@
 """DB につなぐ。notebook や自分の code から import して使う。
 
-    import sys; sys.path.append("../tools")   # notebook から見た tools の場所
+    import sys; sys.path.append("../tools/lib")   # notebook から見た lib の場所
     from db import get_engine
     engine = get_engine("risk")               # db.txt の名前。なければ最初の行
 
@@ -17,7 +17,7 @@ try:
 except ImportError:
     sys.exit("次を run してください: python -m pip install \"sqlalchemy>=2\"")
 
-LOCAL = Path(__file__).resolve().parent / "local"
+LOCAL = Path(__file__).resolve().parent.parent / "local"
 _engines = {}
 
 

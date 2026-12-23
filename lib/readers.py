@@ -1,6 +1,6 @@
 """いろいろな file を Markdown の text にする。ctx.py から使う。
 
-単独でも使える: python readers.py spec.docx  ->  画面に Markdown を出す
+単独でも使える: python tools/lib/readers.py spec.docx  ->  画面に Markdown を出す
 """
 import datetime, re, shutil, subprocess, sys
 from pathlib import Path
