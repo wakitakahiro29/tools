@@ -20,7 +20,8 @@ from pptx.util import Emu, Inches, Pt
 
 # ---- 見た目の設定 ----------------------------------------------------------
 # 次の5つは template がないときだけ使う
-FONT = "Yu Gothic UI"
+FONT = "Meiryo"           # 日本語
+FONT_LATIN = "Segoe UI"   # 英数字
 MONO = "Consolas"
 TITLE_PT = 28
 BODY_PT = [20, 18, 16]    # 本文 level 1, 2, 3 の大きさ
@@ -43,6 +44,7 @@ TOKEN = re.compile(r"⟦(OBJ|CELL)(\d+)⟧")
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 A14 = "{http://schemas.microsoft.com/office/drawing/2010/main}"
+TALL = ("Meiryo", "メイリオ")  # 行の高さが大きい font（1.5 倍）
 LAYOUT_JA = {  # 日本語版 PowerPoint の layout 名 -> pandoc が探す名前
     "タイトルスライド": "Title Slide", "タイトルとコンテンツ": "Title and Content",
     "セクション見出し": "Section Header", "2つのコンテンツ": "Two Content", "比較": "Comparison",
@@ -283,8 +285,8 @@ def default_design(prs):
         etree.SubElement(e, qn("a:srgbClr"), val=rgb)
     for tag in ("a:majorFont", "a:minorFont"):
         fnt = theme.find(f".//{qn(tag)}")
-        for t in ("a:latin", "a:ea"):
-            fnt.find(qn(t)).set("typeface", FONT)
+        fnt.find(qn("a:latin")).set("typeface", FONT_LATIN)
+        fnt.find(qn("a:ea")).set("typeface", FONT)
         for e in fnt.findall(qn("a:font")):
             if e.get("script") == "Jpan":
                 e.set("typeface", FONT)
@@ -308,7 +310,7 @@ def default_design(prs):
         for e in list(pr):
             if e.tag in (qn("a:lnSpc"), qn("a:spcBef"), qn("a:spcAft"), qn("a:buClr"), qn("a:buChar"), qn("a:buFont")):
                 pr.remove(e)
-        head = parse_xml(f'''<a:x {nsdecls("a")}><a:lnSpc><a:spcPct val="110000"/></a:lnSpc>
+        head = parse_xml(f'''<a:x {nsdecls("a")}><a:lnSpc><a:spcPct val="{90000 if FONT in TALL else 110000}"/></a:lnSpc>
             <a:spcBef><a:spcPts val="{600 if i == 0 else 300}"/></a:spcBef>
             <a:buClr><a:schemeClr val="accent1"/></a:buClr><a:buFont typeface="Arial"/>
             <a:buChar char="{"•" if i % 2 == 0 else "–"}"/></a:x>''')
@@ -411,6 +413,16 @@ def n_lines(p, pt, width):
     return n + (0.8 if tall else 0)
 
 
+def lead(prs):
+    """template の日本語 font から、1行の高さ（文字の大きさの何倍か）を決める"""
+    theme = etree.fromstring(prs.slide_master.part.part_related_by(RT.THEME).blob)
+    minor = theme.find(f".//{qn('a:minorFont')}")
+    names = {minor.find(qn("a:ea")).get("typeface")}
+    if names == {""}:
+        names = {e.get("typeface") for e in minor.findall(qn("a:font")) if e.get("script") == "Jpan"}
+    return 1.5 if names & set(TALL) else 1.25
+
+
 class Styles:
     """master と layout から、本文 level ごとの文字の大きさを読む"""
     def __init__(self, prs, shape):
@@ -419,6 +431,7 @@ class Styles:
         for lvl in body:
             self.lst.append(copy.deepcopy(lvl))
         self.size, self.mar, self.line = [18] * 9, [0] * 9, [1.0] * 9
+        self.lead = lead(prs)
         sources = [body]
         try:
             lay = shape._base_placeholder
@@ -444,7 +457,7 @@ class Styles:
         lvl = int(pr.get("lvl", 0)) if pr is not None else 0
         mar = int(pr.get("marL", self.mar[lvl])) if pr is not None else self.mar[lvl]
         pt = self.size[lvl] * scale
-        return int(Pt(pt) * (1.25 * self.line[lvl] * n_lines(p, pt, width - mar - Pt(16)) + 0.35))
+        return int(Pt(pt) * (self.lead * self.line[lvl] * n_lines(p, pt, width - mar - Pt(16)) + 0.35))
 
 
 def unwrap_math(slide):
@@ -474,6 +487,7 @@ class Builder:
     def __init__(self, prs, objs, cells, base):
         self.prs, self.objs, self.cells, self.base = prs, objs, cells, base
         self.cache = {}
+        self.lead = lead(prs)
 
     # --- 部品 ---
     def para(self, slide, cell, pt, align=None, color=None, bold=False):
@@ -486,6 +500,8 @@ class Builder:
         pr = etree.Element(qn("a:pPr"), marL="0", indent="0")
         if align:
             pr.set("algn", align)
+        if self.lead > 1.3:
+            etree.SubElement(etree.SubElement(pr, qn("a:lnSpc")), qn("a:spcPct"), val="90000")
         etree.SubElement(pr, qn("a:buNone"))
         p.insert(0, pr)
         for r in list(p.iter(qn("a:r"), qn("a:br"), qn("a:fld"), M + "r")):
@@ -553,7 +569,7 @@ class Builder:
     def caption_h(self, obj, width):
         if obj["caption"] is None:
             return 0
-        return int(Pt(CAPTION_PT) * 1.3 * n_lines(self.cells[obj["caption"]][1], CAPTION_PT, width)) + Pt(8)
+        return int(Pt(CAPTION_PT) * 1.35 * n_lines(self.cells[obj["caption"]][1], CAPTION_PT, width)) + Pt(8)
 
     # --- 画像 ---
     def image_h(self, row, W):
