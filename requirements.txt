@@ -6,6 +6,6 @@ sqlalchemy>=2
 pyodbc
 keyring
 pandas
-nbclient
 ipykernel
 matplotlib
+psutil

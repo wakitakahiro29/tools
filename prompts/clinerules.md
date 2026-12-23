@@ -12,9 +12,11 @@
 # script を run する
 {python} utility/tools/run.py utility/local/out/run-1.txt <script の path>
 
-# notebook: open で utility/local/nb/ に .py ができる → それを書く → run で notebook に戻して全 cell を run
+# notebook: open で utility/local/nb/ に .py ができる。それに cell（# %%）を書き足す
+# step = 新しい cell と変えた cell だけ run（変数は残る） / run = 変数を消して上から全部
 {python} utility/tools/nb.py open <notebook の path> utility/local/out/nb-1.txt
-{python} utility/tools/nb.py run <notebook の path> utility/local/out/nb-2.txt
+{python} utility/tools/nb.py step <notebook の path> utility/local/out/nb-2.txt
+{python} utility/tools/nb.py run <notebook の path> utility/local/out/nb-3.txt
 
 # DB: word で table を探す / 列・期間・値の例・前の note を見る
 {python} utility/tools/dbmap.py --out utility/local/out/db-1.md 株価
@@ -33,6 +35,7 @@
 # code
 
 - 分析は notebook に書く。`.ipynb` は直接書かず、必ず `nb.py` を通す。新しい notebook も open から始める
+- notebook は一度に全部書かない。cell を1つ足して step し、結果を見てから次の cell を決める。できあがったら run で上から通す
 - DB: `from db import get_engine`（`utility/lib/db.py`）、`get_engine("mkt")`。SELECT だけが通る
 
 # 文章
