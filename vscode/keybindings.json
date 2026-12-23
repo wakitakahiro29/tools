@@ -1,0 +1,14 @@
+[
+  {
+    "key": "ctrl+alt+s",
+    "command": "workbench.action.tasks.runTask",
+    "args": "md to pptx",
+    "when": "editorTextFocus && resourceExtname == .md"
+  },
+  {
+    "key": "ctrl+alt+c",
+    "command": "workbench.action.tasks.runTask",
+    "args": "copy context",
+    "when": "editorTextFocus && resourceExtname == .txt"
+  }
+]

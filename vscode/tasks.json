@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "copy context",
+      "type": "process",
+      "command": "python",
+      "args": ["${workspaceFolder}/tools/ctx.py", "${file}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "md to pptx",
+      "type": "process",
+      "command": "python",
+      "args": ["${workspaceFolder}/tools/md2pptx.py", "${file}"],
+      "problemMatcher": []
+    }
+  ]
+}
