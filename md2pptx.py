@@ -875,8 +875,8 @@ def main():
     a = ap.parse_args()
     out = a.output or a.md.with_suffix(".pptx")
     template = a.template
-    if template is None:                     # md と同じ folder、次に tool と同じ folder の template.pptx
-        found = [p for d in (a.md.parent, Path(__file__).parent) if (p := d / "template.pptx").exists()]
+    if template is None:                     # md と同じ folder、次に tools/local/ の template.pptx
+        found = [p for d in (a.md.parent, Path(__file__).resolve().parent / "local") if (p := d / "template.pptx").exists()]
         template = found[0] if found else None
     pandoc = find_pandoc()
 

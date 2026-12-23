@@ -10,8 +10,8 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 
 ## DB の地図
 
-1. `tools/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `dbmap.py` の先頭）
-2. `python tools/dbmap.py` で、全 table の一覧 `tools/db/名前/index.md` ができる
+1. `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `dbmap.py` の先頭）
+2. `python tools/dbmap.py` で、全 table の一覧 `tools/local/db/名前/index.md` ができる
 3. `index.md` を chat に渡して「〇〇の data はどの table？」と聞く
 4. `python tools/dbmap.py price.daily` で、その table の列・期間・値の例ができる
 
@@ -22,6 +22,9 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 3. `vscode/tasks.json` の中身を、VS Code の「Tasks: Open User Tasks」（選ばせる画面が出たら Others）で開く file に貼る
 4. `vscode/keybindings.json` の中身を、VS Code の「Preferences: Open Keyboard Shortcuts (JSON)」に足す
 
-会社の PowerPoint template を使うときは、`tools/template.pptx` に置く。
+会社の PowerPoint template を使うときは、`tools/local/template.pptx` に置く。
 
-`db.txt`、`db/`、`context.md`、`template.pptx` は `.gitignore` に入っているので、commit されない。
+## update
+
+自分の file（`db.txt`、`template.pptx`、`db/`、`context.md`）は全部 `local/` に入る。
+`local/` だけ残して、ほかは新しい version に replace してよい。`local/` は commit されない。

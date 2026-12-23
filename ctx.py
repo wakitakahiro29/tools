@@ -3,7 +3,7 @@
 list.txt には、1行に1つ path を書く。path は project の root（tools/ の1つ上）から。
 VS Code の「Copy Relative Path」を、そのまま paste できる。
 Word・Excel・PowerPoint・PDF・notebook も、そのまま書ける（readers.py が Markdown にする）。
-同じ content は、この file の隣の context.md にも残る。
+同じ content は、local/context.md にも残る。
 長いときは split して、全部を clipboard history（Win+V）に入れる。
 """
 import subprocess, sys, time
@@ -27,7 +27,9 @@ for p in load(sys.argv[1]).split("\n"):
         out.append(f'<file path="{p}">\n{load(root / p)}\n</file>')
 
 text = "\n\n".join(out)
-(Path(__file__).parent / "context.md").write_text(text, encoding="utf-8")
+local = Path(__file__).resolve().parent / "local"
+local.mkdir(exist_ok=True)
+(local / "context.md").write_text(text, encoding="utf-8")
 
 # 2. split して clipboard history に入れる
 parts = [text[i:i + LIMIT] for i in range(0, len(text), LIMIT)]
