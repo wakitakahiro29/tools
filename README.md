@@ -1,4 +1,4 @@
-# tools
+# utility
 
 | file | すること | shortcut |
 |---|---|---|
@@ -8,7 +8,7 @@
 
 | 場所 | 入っているもの |
 |---|---|
-| 一番上 | shortcut で動かす tool（上の3つ） |
+| `tools/` | shortcut で動かす tool（上の3つ） |
 | `lib/` | import する部品。`db.py` は notebook から使う。`clip.py` と `readers.py` は tool が使う |
 | `local/` | 自分の設定と、自動でできる file |
 
@@ -16,7 +16,7 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 
 ## DB から data を探す
 
-準備: `tools/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `lib/db.py` の先頭）。
+準備: `utility/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `lib/db.py` の先頭）。
 
 `Ctrl+Alt+D` を押して、次のどれかを打つ。結果は clipboard に入るので、chat に paste する。
 
@@ -32,19 +32,19 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 同じ接続先と、保存した password を使える。sample は `sample/db_sample.ipynb`。
 
 ```python
-import sys; sys.path.append("../tools/lib")   # notebook から見た lib の場所
+import sys; sys.path.append("../utility/lib")   # notebook から見た lib の場所
 from db import get_engine
 engine = get_engine("risk")
 ```
 
 ## 準備
 
-1. この repository を、project の `tools/` に置く
+1. この repository を、project の root に `utility/` という名前で置く
 2. `python -m pip install python-pptx jupytext openpyxl pdfplumber sqlalchemy pyodbc keyring`（pandoc がなければ `pypandoc_binary` も）
 3. `vscode/tasks.json` の中身を、VS Code の「Tasks: Open User Tasks」（選ばせる画面が出たら Others）で開く file に貼る
 4. `vscode/keybindings.json` の中身を、VS Code の「Preferences: Open Keyboard Shortcuts (JSON)」に足す
 
-会社の PowerPoint template を使うときは、`tools/local/template.pptx` に置く。
+会社の PowerPoint template を使うときは、`utility/local/template.pptx` に置く。
 
 ## update
 

@@ -1,10 +1,10 @@
 """DB につなぐ。notebook や自分の code から import して使う。
 
-    import sys; sys.path.append("../tools/lib")   # notebook から見た lib の場所
+    import sys; sys.path.append("../utility/lib")   # notebook から見た lib の場所
     from db import get_engine
     engine = get_engine("risk")               # db.txt の名前。なければ最初の行
 
-接続先は、tools/local/db.txt に「名前 = URL」で書く。例:
+接続先は、utility/local/db.txt に「名前 = URL」で書く。例:
     risk = mssql+pyodbc://SERVER/DATABASE?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes
     mkt  = oracle+oracledb://USER:{password}@HOST:1521/?service_name=NAME
 {password} と書いた所は、最初の1回だけ聞く。Windows の資格情報マネージャーに保存し、file には書かない。

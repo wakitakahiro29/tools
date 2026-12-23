@@ -9,7 +9,7 @@
     q                      終わる
 
 一覧は table の定義だけを読む。詳しい説明は、その table から最大 1000 行を読む。DB に書き込みはしない。
-同じ content は tools/local/db/<名前>/ にも残る。
+同じ content は utility/local/db/<名前>/ にも残る。
 
 接続先の書き方は lib/db.py の先頭を見る。
 """
@@ -17,7 +17,7 @@ import argparse, datetime, json, re, sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from clip import send
 from db import LOCAL, open_db, read_dbs
 

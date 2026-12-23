@@ -6,7 +6,7 @@
       "type": "process",
       "command": "python",
       "args": [
-        "${workspaceFolder}/tools/ctx.py",
+        "${workspaceFolder}/utility/tools/ctx.py",
         "${file}"
       ],
       "problemMatcher": [],
@@ -20,7 +20,7 @@
       "type": "process",
       "command": "python",
       "args": [
-        "${workspaceFolder}/tools/md2pptx.py",
+        "${workspaceFolder}/utility/tools/md2pptx.py",
         "${file}"
       ],
       "problemMatcher": []
@@ -30,7 +30,7 @@
       "type": "process",
       "command": "python",
       "args": [
-        "${workspaceFolder}/tools/dbmap.py"
+        "${workspaceFolder}/utility/tools/dbmap.py"
       ],
       "problemMatcher": [],
       "presentation": {
