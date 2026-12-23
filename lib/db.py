@@ -9,7 +9,7 @@
     mkt  = oracle+oracledb://USER:{password}@HOST:1521/?service_name=NAME
 {password} と書いた所は、最初の1回だけ聞く。Windows の資格情報マネージャーに保存し、file には書かない。
 """
-import getpass, re, sys
+import getpass, os, re, sys
 from pathlib import Path
 
 try:
@@ -43,6 +43,17 @@ def vault():
         return None
 
 
+WRITE = re.compile(r"\b(insert|update|delete|drop|truncate|alter|create|merge|exec|execute|grant|revoke|into)\b", re.I)
+
+
+def only_select(conn, cursor, statement, *rest):
+    """chat が書いた script からは、書き込みの SQL を止める"""
+    plain = re.sub(r"'(?:[^']|'')*'|\"[^\"]*\"|\[[^\]]*\]|--[^\n]*|/\*.*?\*/", " ", statement, flags=re.S)
+    m = WRITE.search(plain)
+    if m:
+        raise PermissionError(f"SELECT だけが使えます（{m[0]} が入っていました）")
+
+
 def connect(name, url):
     store = saved = password = None
     if "{password}" in url:
@@ -53,6 +64,8 @@ def connect(name, url):
         url = url.replace("{password}", quote_plus(password))
     try:
         engine = sa.create_engine(url)
+        if os.environ.get("UTILITY_READONLY"):
+            sa.event.listen(engine, "before_cursor_execute", only_select)
         engine.connect().close()
     except ImportError as e:
         sys.exit(f"{name} につなぐには、次を run してください: python -m pip install {e.name}")

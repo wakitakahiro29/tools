@@ -9,7 +9,7 @@
 | 場所 | 入っているもの |
 |---|---|
 | `tools/` | shortcut で動かす tool（上の3つ） |
-| `lib/` | import する部品。`db.py` は notebook から使う。`clip.py` と `readers.py` は tool が使う |
+| `lib/` | import する部品。`db.py` は notebook から使う。ほかは tool が使う |
 | `prompts/` | chat に渡す prompt |
 | `local/` | 自分の設定と、自動でできる file |
 
@@ -29,8 +29,10 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 | `mkt:price.daily` のような table の名前（`mkt` は DB の名前。省いてもよい） | 型・期間・値の例 |
 | Enter だけ | 全 table の一覧 |
 | `n mkt:price.daily` | table の説明 + 最初の 20 行 + 解釈させる prompt |
-| `s` | （chat の答えを copy してから打つ。note として保存する） |
+| `s` | chat の答えを copy してから打つ。script なら run して結果が clipboard に入り、note なら保存する |
 | `u` | （一覧を DB から作り直す） |
+
+`n` → paste → 答えを copy → `s` → paste → … を、note が出るまで繰り返す。run した script と結果は `utility/local/checks/` に残る。
 
 note は `utility/local/notes/` に入る。保存した table は、note の「検索用の word」でも見つかり、詳しい説明にも note が付く。
 prompt を自分用に直すときは、`prompts/note.md` を `utility/local/note.md` に copy して書きかえる。

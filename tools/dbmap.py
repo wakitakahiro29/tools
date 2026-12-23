@@ -7,7 +7,8 @@
     mkt:price.daily        その table の詳しい説明（型・期間・値の例）。mkt は DB の名前で、省いてもよい。
                            空白で区切れば、何個でも書ける
     n mkt:price.daily      その table を chat に解釈させる（説明 + 最初の 20 行 + prompt）
-    s                      chat の答え（copy したもの）を note として保存する
+    s                      chat の答え（copy したもの）を渡す。script なら run して結果を clipboard に入れ、
+                           note なら保存する
     u                      一覧を DB から作り直す
     q                      終わる
 
@@ -24,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from clip import paste, send
 from db import LOCAL, get_engine, read_dbs
+from runner import as_script, run
 
 import sqlalchemy as sa
 from sqlalchemy.engine.reflection import ObjectKind
@@ -257,6 +259,21 @@ def item_of(items, name, table):
             return it
 
 
+def columns(it):
+    return {c.strip().lower() for c in re.sub(r"（[^）]*）", "", it["line"].split(": ", 1)[-1]).split(",")}
+
+
+def related(items, it, top=8):
+    """列の名前が似ている table。珍しい名前が同じほど上に来る"""
+    count = defaultdict(int)
+    for x in items:
+        for c in columns(x):
+            count[c] += 1
+    mine = columns(it)
+    score = [(sum(1 / count[c] for c in mine & columns(x)), x) for x in items if x is not it]
+    return [x for v, x in sorted(score, key=lambda p: -p[0])[:top] if v > 0]
+
+
 def ask_note(items, word, scan):
     hit = find_exact(items, word)
     if len(hit) != 1:
@@ -272,16 +289,33 @@ def ask_note(items, word, scan):
     own = LOCAL / "note.md"                    # 自分で直した prompt があれば、そちらを使う
     prompts = Path(__file__).resolve().parent.parent / "prompts"
     prompt = (own if own.exists() else prompts / "note.md").read_text(encoding="utf-8").replace("{table}", f"{name}:{it['key']}")
+    near = related(items, it)
+    if near:
+        text += "\n\n---\n\n比べるのに使えそうな table（列の名前が似ているもの）:\n" + by_db(near, "line")
     old = read_note(it)
     if old:
         text += "\n\n---\n\n前に調べた note:\n\n" + old
         prompt += (prompts / "note_update.md").read_text(encoding="utf-8")
     send(text + "\n\n---\n\n" + prompt)
-    print("chat に paste してください。答えの note を copy したら、ここで s を打つと保存します")
+    print("chat に paste してください。答えの code block（script か note）を copy したら、ここで s を打ってください")
 
 
-def save_note(items):
+def take_answer(items):
     text = paste().replace("\r\n", "\n")
+    if any(h in text for h in HEADS):
+        return save_note(items, text)
+    code = as_script(text)
+    if not code:
+        print("copy したものが、script でも note でもありません。chat の code block を copy してください")
+        return
+    done = run(code)
+    if done:
+        prompt = (Path(__file__).resolve().parent.parent / "prompts" / "check_result.md").read_text(encoding="utf-8")
+        send(f"script の結果です（check {done[0]}）。\n\n```\n{done[1]}\n```\n\n{prompt}")
+        print("結果を chat に paste してください。次の答えを copy したら、また s を打ってください")
+
+
+def save_note(items, text):
     m = re.search(r"^(`{3,})\w*\n(# .*?)^\1\s*$", text, re.S | re.M) if not text.lstrip().startswith("# ") else None
     note = (m[2] if m else text[max(text.find("# "), 0):]).strip()
     head = re.match(r"# +(.+)", note)
@@ -354,7 +388,7 @@ def by_db(items, field):
 
 def answer(items, text, scan):
     if text.lower() == "s":
-        return save_note(items)
+        return take_answer(items)
     if text.lower().startswith("n "):
         return ask_note(items, re.sub(r"\s*[:：]\s*", ":", text[2:].strip()), scan)
     if not text:
@@ -417,7 +451,7 @@ def main():
     print(f"{len(set(it['db'] for it in items))} 個の DB、{len(items)} 種類の table から探します")
     while True:
         try:
-            text = input("\ntable の名前か word（Enter = 一覧、n 名前 = 解釈させる、s = note を保存、u = 作り直す、q = 終わる）: ").strip()
+            text = input("\ntable の名前か word（Enter = 一覧、n 名前 = 解釈させる、s = 答えを渡す、u = 作り直す、q = 終わる）: ").strip()
         except (EOFError, KeyboardInterrupt):
             return
         if text.lower() == "q":
