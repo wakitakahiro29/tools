@@ -45,6 +45,8 @@ prompt を自分用に直すときは、`prompts/note.md` を `utility/local/not
 Cline は list から context を作って読み、code や文章を書く。list は書きかえない。足りない file があれば、足してほしいと言ってくる。
 notebook も書かせられる。例:「var\var.ipynb に、2020年の超過を数える cell を足して」。`tools/nb.py` が Python の形に直して渡し、cell を1つ足すごとに、そこだけ run して結果を見せる（変数は残る）。1つ前の notebook は `utility/local/nb/` に残る。
 
+頼み方の例は [`prompts/examples.md`](prompts/examples.md)。
+
 この決まりは、`setup.py` が root に置く `.clinerules` に書いてある（元は `prompts/clinerules.md`）。
 
 list には、DB の table も `db: mkt:price.daily` のように書ける。列、期間、値の例、前の note が context に入る。書いていなくても、Cline は必要な table を自分で調べる。
