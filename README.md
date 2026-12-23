@@ -18,12 +18,14 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 
 準備: `utility/local/db.txt` を作り、`名前 = 接続先の URL` を書く（例は `lib/db.py` の先頭）。
 
+`db.txt` には DB をいくつ書いてもよい。全部の DB から一度に探す。
+
 `Ctrl+Alt+D` を押して、次のどれかを打つ。結果は clipboard に入るので、chat に paste する。
 
 | 打つもの | clipboard に入るもの |
 |---|---|
 | `株価` のような word | 合う table（5個までなら詳しい説明） |
-| `price.daily` のような table の名前 | 型・期間・値の例 |
+| `mkt:price.daily` のような table の名前（`mkt` は DB の名前。省いてもよい） | 型・期間・値の例 |
 | Enter だけ | 全 table の一覧 |
 | `u` | （一覧を DB から作り直す） |
 

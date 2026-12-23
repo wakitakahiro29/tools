@@ -1,10 +1,11 @@
-"""DB の中から、欲しい data がある table を探す。結果は clipboard に入る。
+"""db.txt に書いた全部の DB から、欲しい data がある table を探す。結果は clipboard に入る。
 
 使い方: python dbmap.py（VS Code では Ctrl+Alt+D）を run して、聞かれたら次のどれかを打つ。
 
     Enter だけ             全 table の一覧
     株価                   名前・列・説明に「株価」がある table
-    price.daily fx.rate    その table の詳しい説明（型・期間・値の例）
+    mkt:price.daily        その table の詳しい説明（型・期間・値の例）。mkt は DB の名前で、省いてもよい。
+                           空白で区切れば、何個でも書ける
     u                      一覧を DB から作り直す
     q                      終わる
 
@@ -19,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 from clip import send
-from db import LOCAL, open_db, read_dbs
+from db import LOCAL, get_engine, read_dbs
 
 import sqlalchemy as sa
 from sqlalchemy.engine.reflection import ObjectKind
@@ -51,9 +52,13 @@ def full(schema, table):
 
 
 # ===== 1. 一覧 =============================================================
-def make_index(insp, name, out, only):
+def make_index(name):
+    engine = get_engine(name)
+    insp = sa.inspect(engine)
+    out = LOCAL / "db" / name
+    out.mkdir(parents=True, exist_ok=True)
     default = insp.default_schema_name
-    schemas = only or [s for s in insp.get_schema_names() if not SYSTEM.fullmatch(s)] or [default]
+    schemas = [s for s in insp.get_schema_names() if not SYSTEM.fullmatch(s)] or [default]
     lines, items, total = [], [], 0
     for schema in schemas:
         cols = try_(lambda: insp.get_multi_columns(schema=schema, kind=ObjectKind.ANY), None)
@@ -78,14 +83,14 @@ def make_index(insp, name, out, only):
             body = ", ".join(c["name"] + (f"（{clean(c['comment'])}）" if c.get("comment") else "") for c in cs)
             short = f"- {head}" + (f" {clean(note)}" if note else "")
             lines.append(f"{short}: {body}")
-            items.append(dict(table=full(schema, table), key=full(schema, key), short=short, line=lines[-1]))
+            items.append(dict(db=name, table=full(schema, table), key=full(schema, key), short=short, line=lines[-1]))
     if not total:
-        sys.exit("table が見つかりません。-s で schema の名前を指定してみてください")
+        raise RuntimeError("table が見つかりません。見る権限がないかもしれません")
     text = f"# DB {name} の table 一覧\n\n{datetime.date.today()} 時点、{total} 個。形は「table（説明）: 列」。\n" + "\n".join(lines) + "\n"
     path = out / "index.md"
     path.write_text(text, encoding="utf-8")
     (out / "index.json").write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
-    print(f"{total} 個の table の一覧を作りました")
+    print(f"  {name}: {total} 個の table")
     return items
 
 
@@ -101,7 +106,10 @@ def show(v):
     return s[:30] + "…" if len(s) > 30 else s
 
 
-def make_detail(engine, insp, target, out, scan):
+def make_detail(name, target, scan):
+    engine = get_engine(name)
+    insp = sa.inspect(engine)
+    out = LOCAL / "db" / name
     schema, _, table = target.rpartition(".")
     schema = schema or None
     try:
@@ -115,7 +123,7 @@ def make_detail(engine, insp, target, out, scan):
     note = try_(lambda: insp.get_table_comment(table, schema=schema), {}).get("text")
     t = sa.table(table, *[sa.column(c["name"], c["type"]) for c in cs], schema=schema)
 
-    lines = [f"# {target}", ""] + ([clean(note), ""] if note else [])
+    lines = [f"# {name}:{target}（{engine.dialect.name}）", ""] + ([clean(note), ""] if note else [])
     with engine.connect() as con:
         rows = con.execute(sa.select(t).limit(ROWS)).all()
         ranges = []
@@ -148,90 +156,113 @@ def make_detail(engine, insp, target, out, scan):
 
 
 # ===== 3. 打った文字に合わせて、clipboard に入れる ==========================
+def load_all(names, fresh=False):
+    """全部の DB の一覧を集める。保存したものがあれば、それを使う"""
+    items = []
+    for name in names:
+        cache = LOCAL / "db" / name / "index.json"
+        if cache.exists() and not fresh:
+            got = json.loads(cache.read_text(encoding="utf-8"))
+            items += [{**it, "db": name} for it in got]
+            continue
+        try:
+            items += make_index(name)
+        except (RuntimeError, sa.exc.SQLAlchemyError) as e:   # 1つがだめでも、ほかの DB は探す
+            print(f"  {name}: 読めないので飛ばします。{getattr(e, 'orig', None) or e}")
+    return items
+
+
 def find_exact(items, word):
-    """table の名前なら、その名前を返す。schema は省いてもよい"""
-    raw = word.strip("`'\"[]*").replace("[", "").replace("]", "")
+    """table の名前なら、(DB, table) の list を返す。DB と schema は省いてもよい"""
+    raw = re.sub(r"[\[\]`'\"*]", "", word)
+    only, _, raw = raw.rpartition(":")
     w = raw.lower()
-    for it in items:
-        if "#" in it["key"] and re.fullmatch(re.escape(it["key"].lower()).replace(r"\#", r"\d"), w):
-            return raw
-    hit = [it["table"] for it in items if it["table"].lower() == w] or \
-          [it["table"] for it in items if it["table"].lower().rpartition(".")[2] == w]
-    return hit[0] if len(hit) == 1 else None
+    hit = []
+    for test in (lambda t: t == w, lambda t: t.rpartition(".")[2] == w):
+        for it in items:
+            if only and it["db"].lower() != only.lower():
+                continue
+            if test(it["table"].lower()):
+                hit.append((it["db"], it["table"]))
+            elif "#" in it["key"] and re.fullmatch(re.escape(it["key"].lower()).replace(r"\#", r"\d"), w):
+                hit.append((it["db"], raw))
+        if hit:
+            return list(dict.fromkeys(hit))
+    return []
 
 
-def answer(engine, insp, items, text, out, scan):
-    kind = engine.dialect.name
+def by_db(items, field):
+    out = []
+    for name in dict.fromkeys(it["db"] for it in items):
+        out += ["", f"## DB: {name}", ""] + [it[field] for it in items if it["db"] == name]
+    return "\n".join(out)
+
+
+def answer(items, text, scan):
     if not text:
-        body = "\n".join(it["line"] for it in items)
+        body = by_db(items, "line")
         if len(body) > MAX_INDEX:
-            body = "\n".join(it["short"] for it in items)
+            body = by_db(items, "short")
             print("table が多いので、列の名前を省きました。word を打って絞ることもできます")
-        send(f"DB（{kind}）の table 一覧です。形は「table 説明: 列」。\n"
-             "このあと欲しい data を言うので、ありそうな table を schema.table の形で、空白で区切って答えて。\n\n" + body)
+        send("DB の table 一覧です。形は「table 説明: 列」。\n"
+             "このあと欲しい data を言うので、ありそうな table を DB:schema.table の形で、空白で区切って答えて。\n" + body)
         return
-    exact = find_exact(items, text)           # 空白が入った table 名もあるので、まず全体で見る
-    names = [exact] if exact else [find_exact(items, w) for w in re.split(r"[\s,、]+", text) if w]
-    if not all(names):
+    text = re.sub(r"\s*[:：]\s*", ":", text)
+    hit = find_exact(items, text)             # 空白が入った table 名もあるので、まず全体で見る
+    if not hit:
+        each = [find_exact(items, w) for w in re.split(r"[\s,、]+", text) if w]
+        hit = [h for hs in each for h in hs] if all(each) else []
+    if not hit:
         words = text.lower().split()
-        hit = [it for it in items if all(w in it["line"].lower() for w in words)]
-        if not hit:
+        found = [it for it in items if all(w in it["line"].lower() for w in words)]
+        if not found:
             print("見つかりません。別の word を打つか、Enter だけで一覧を chat に渡してください")
             return
-        for it in hit[:20]:
-            print(" ", it["table"])
-        if len(hit) > 20:
-            print(f"  ほか {len(hit) - 20} 個")
-        if len(hit) > MAX_DETAIL:
-            send(f"DB（{kind}）で「{text}」に合う table です。形は「table 説明: 列」。\n\n" + "\n".join(it["line"] for it in hit))
+        for it in found[:20]:
+            print(f"  {it['db']}:{it['table']}")
+        if len(found) > 20:
+            print(f"  ほか {len(found) - 20} 個")
+        if len(found) > MAX_DETAIL:
+            send(f"「{text}」に合う table です。形は「table 説明: 列」。\n" + by_db(found, "line"))
             return
-        names = [it["table"] for it in hit]
-    found = []
-    for name in dict.fromkeys(names):
+        hit = [(it["db"], it["table"]) for it in found]
+    done = []
+    for name, table in dict.fromkeys(hit):
         try:
-            found.append(make_detail(engine, insp, name, out, scan))
-        except (LookupError, sa.exc.SQLAlchemyError) as e:
-            print(f"読めません: {name}（{getattr(e, 'orig', None) or e}）")
-    if found:
-        send(f"DB（{kind}）の table の説明です。SQL を書くときに使って。\n\n" + "\n\n".join(found))
+            done.append(make_detail(name, table, scan))
+        except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
+            print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
+    if done:
+        send("DB の table の説明です。題名は「DB:table（DB の種類）」。SQL を書くときに使って。\n"
+             "Python では get_engine(\"DB\") で、その DB の engine が取れる。\n\n" + "\n\n".join(done))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("text", nargs="*", help="table の名前か word。なければ、run してから聞く")
-    ap.add_argument("-d", "--db", help="db.txt の名前")
-    ap.add_argument("-s", "--schema", action="append", help="この schema だけを一覧にして、作り直す（何回でも書ける）")
+    ap.add_argument("-d", "--db", action="append", help="この DB だけを探す（何回でも書ける）")
     ap.add_argument("--scan", action="store_true", help="index のない日付の列も、期間を調べる（大きい table では遅い）")
     a = ap.parse_args()
-    dbs = read_dbs()
-    name = a.db or next(iter(dbs))
-    if not a.db and not a.text and len(dbs) > 1:
-        name = input(f"どの DB？ {' / '.join(dbs)}（Enter だけなら {name}）: ").strip() or name
-    engine = open_db(dbs, name)
-    out = LOCAL / "db" / name
-    out.mkdir(parents=True, exist_ok=True)
-    cache = out / "index.json"
-    insp = sa.inspect(engine)
-    if a.schema or not cache.exists():
-        print("一覧を作っています…")
-        items = make_index(insp, name, out, a.schema)
-    else:
-        items = json.loads(cache.read_text(encoding="utf-8"))
-        print(f"一覧は {datetime.date.fromtimestamp(cache.stat().st_mtime)} のものです（u で作り直し）")
+    names = list(read_dbs())
+    for d in a.db or []:
+        if d not in names:
+            sys.exit(f"db.txt に {d} がありません。あるのは: {', '.join(names)}")
+    names = a.db or names
+    items = load_all(names)
     if a.text:
-        return answer(engine, insp, items, " ".join(a.text), out, a.scan)
+        return answer(items, " ".join(a.text), a.scan)
+    print(f"{len(set(it['db'] for it in items))} 個の DB、{len(items)} 種類の table から探します")
     while True:
         try:
-            text = input("\ntable の名前か word（Enter だけ = 一覧、q = 終わる）: ").strip()
+            text = input("\ntable の名前か word（Enter だけ = 一覧、u = 一覧を作り直す、q = 終わる）: ").strip()
         except (EOFError, KeyboardInterrupt):
             return
         if text.lower() == "q":
             return
         if text.lower() == "u":
-            insp = sa.inspect(engine)
-            items = make_index(insp, name, out, a.schema)
-            continue
-        answer(engine, insp, items, text, out, a.scan)
+            items = load_all(names, fresh=True) or items
+        else:
+            answer(items, text, a.scan)
 
 
 if __name__ == "__main__":
