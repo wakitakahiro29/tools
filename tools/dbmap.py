@@ -403,6 +403,27 @@ def by_db(items, field):
     return "\n".join(out)
 
 
+def table_text(items, name, table, scan=False, short_note=False):
+    """table の詳しい説明に、前の note を付けたもの"""
+    it = item_of(items, name, table)
+    text = make_detail(name, table, scan, it.get("base"))
+    note = summary(it)[0] if short_note else read_note(it)
+    return text + (f"\n\n前に調べた note（「推測」は確かではない）:\n\n{note}" if note else "")
+
+
+def for_context(word):
+    """ctx.txt に「db: mkt:price.daily」と書いた行の中身"""
+    items = load_all(list(read_dbs()))
+    word = re.sub(r"\s*[:：]\s*", ":", word)
+    hit = find_exact(items, word)
+    if len(hit) != 1:
+        sys.exit(f"db: {word} の table を1つに決められません（" + (" / ".join(f"{d}:{t}" for d, t in hit) or "見つかりません") + "）")
+    try:
+        return table_text(items, *hit[0])
+    except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
+        sys.exit(f"db: {word} を読めません（{getattr(e, 'orig', None) or e}）")
+
+
 def answer(items, text, scan):
     if text.lower() == "s":
         return take_answer(items)
@@ -438,12 +459,7 @@ def answer(items, text, scan):
     done = []
     for name, table in dict.fromkeys(hit):
         try:
-            it = item_of(items, name, table)
-            text = make_detail(name, table, scan, it.get("base"))
-            note = read_note(it)
-            if note and len(set(hit)) > 1:       # 何個も出すときは、note は1行だけにする
-                note = summary(it)[0]
-            done.append(text + (f"\n\n前に調べた note（「推測」は確かではない）:\n\n{note}" if note else ""))
+            done.append(table_text(items, name, table, scan, short_note=len(set(hit)) > 1))   # 何個も出すときは、note は1行だけ
         except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
             print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
     if done:

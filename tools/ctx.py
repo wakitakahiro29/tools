@@ -3,13 +3,14 @@
 list.txt には、1行に1つ path を書く。path は project の root（utility/ の1つ上）から。
 VS Code の「Copy Relative Path」を、そのまま paste できる。
 Word・Excel・PowerPoint・PDF・notebook も、そのまま書ける（readers.py が Markdown にする）。
+「db: mkt:price.daily」と書くと、その DB の table の説明と note が入る。
 同じ content は utility/local/context.md にも残る。
 長いときは split して、全部を clipboard history（Win+V）に入れる。
 
 Cline から使うとき（clipboard には触らず、content を file に書く）:
     python utility/tools/ctx.py --read --out utility/local/out/ctx-1.md var/ctx.txt
 """
-import argparse, contextlib, io, sys
+import argparse, contextlib, io, os, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
@@ -24,7 +25,10 @@ def bundle(listfile):
     out = []
     for p in load(listfile).split("\n"):
         p = p.strip().strip('"').replace("\\", "/")  # Windows の path も読めるようにする
-        if p:
+        if p.lower().startswith("db:"):
+            from dbmap import for_context
+            out.append(f'<table name="{p[3:].strip()}">\n{for_context(p[3:].strip())}\n</table>')
+        elif p:
             out.append(f'<file path="{p}">\n{load(root / p)}\n</file>')
     return "\n\n".join(out)
 
@@ -43,10 +47,11 @@ def main():
         local.mkdir(exist_ok=True)
         (local / "context.md").write_text(text, encoding="utf-8")
         return send(text)
+    os.environ["UTILITY_NOASK"] = "1"
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text("（run 中）\n", encoding="utf-8")
     buf = io.StringIO()                        # 読めない file の知らせも、同じ file に書く
-    with contextlib.redirect_stderr(buf):
+    with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
         try:
             text = bundle(a.list)
         except SystemExit as e:

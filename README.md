@@ -45,7 +45,9 @@ prompt を自分用に直すときは、`prompts/note.md` を `utility/local/not
 Cline は list から context を作って読み、code や文章を書く。list は書きかえない。足りない file があれば、足してほしいと言ってくる。
 この決まりは、`setup.py` が root に置く `.clinerules` に書いてある（元は `prompts/clinerules.md`）。
 
-DB の table も調べさせられる。例:「mkt:price.daily の単位と定義を調べて note にして」
+list には、DB の table も `db: mkt:price.daily` のように書ける。列、期間、値の例、前の note が context に入る。書いていなくても、Cline は必要な table を自分で調べる。
+
+table を調べること自体も頼める。例:「mkt:price.daily の単位と定義を調べて note にして」
 
 ## notebook で DB を使う
 
