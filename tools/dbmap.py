@@ -29,6 +29,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine.reflection import ObjectKind
 
 ROWS = 1000      # 例を探すために読む行数
+MAX_NOTE = 60    # note がこの行数より長ければ知らせる
 SAMPLE = 20      # n のときに渡す行数
 EXAMPLES = 5     # 列ごとに見せる値の数
 MAX_DETAIL = 5   # word で見つかった table がこの数までなら、詳しい説明を出す
@@ -301,7 +302,10 @@ def save_note(items):
     if p.exists():
         p.with_suffix(".bak").write_text(p.read_text(encoding="utf-8"), encoding="utf-8")   # 1つ前を残す
     p.write_text(note + "\n", encoding="utf-8")
-    print(f"保存しました: {p}\n  {summary(it)[0]}")
+    n = len(note.splitlines())
+    print(f"保存しました: {p}（{n} 行）\n  {summary(it)[0]}")
+    if n > MAX_NOTE:
+        print("  少し長いです。「40 行以内にして」と頼んで、もう一度 s で保存すると短くできます")
 
 
 # ===== 3. 打った文字に合わせて、clipboard に入れる ==========================
@@ -386,6 +390,8 @@ def answer(items, text, scan):
             it = item_of(items, name, table)
             text = make_detail(name, table, scan, it.get("base"))
             note = read_note(it)
+            if note and len(set(hit)) > 1:       # 何個も出すときは、note は1行だけにする
+                note = summary(it)[0]
             done.append(text + (f"\n\n前に調べた note（「推測」は確かではない）:\n\n{note}" if note else ""))
         except (LookupError, RuntimeError, sa.exc.SQLAlchemyError) as e:
             print(f"読めません: {name}:{table}（{getattr(e, 'orig', None) or e}）")
