@@ -24,7 +24,7 @@ list（txt）はどの folder に置いてもよい。中の path は project �
 ## 準備
 
 1. この repository を、project の `tools/` に置く
-2. `python -m pip install python-pptx jupytext openpyxl pdfplumber sqlalchemy`（pandoc がなければ `pypandoc_binary` も）
+2. `python -m pip install python-pptx jupytext openpyxl pdfplumber sqlalchemy pyodbc keyring`（pandoc がなければ `pypandoc_binary` も）
 3. `vscode/tasks.json` の中身を、VS Code の「Tasks: Open User Tasks」（選ばせる画面が出たら Others）で開く file に貼る
 4. `vscode/keybindings.json` の中身を、VS Code の「Preferences: Open Keyboard Shortcuts (JSON)」に足す
 

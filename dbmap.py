@@ -14,7 +14,7 @@
 接続先は、tools/local/db.txt に「名前 = URL」で書く。例:
     risk = mssql+pyodbc://SERVER/DATABASE?driver=ODBC+Driver+17+for+SQL+Server&trusted_connection=yes
     mkt  = oracle+oracledb://USER:{password}@HOST:1521/?service_name=NAME
-{password} と書いた所は、run するときに聞く（file には残らない）。
+{password} と書いた所は、最初の1回だけ聞く。Windows の資格情報マネージャーに保存し、file には書かない。
 """
 import argparse, datetime, getpass, json, re, sys
 from collections import defaultdict
@@ -39,18 +39,42 @@ SYSTEM = re.compile(  # DB が自分で使う schema
     re.I)
 
 
+def vault():
+    """Windows の「資格情報マネージャー」。keyring がなければ None"""
+    try:
+        import keyring
+        keyring.get_password("tools-dbmap", "test")
+        return keyring
+    except Exception:
+        return None
+
+
 def connect(name, url):
+    store = saved = password = None
     if "{password}" in url:
         from urllib.parse import quote_plus
-        url = url.replace("{password}", quote_plus(getpass.getpass(f"{name} の password: ")))
+        store = vault()
+        saved = store.get_password("tools-dbmap", name) if store else None
+        password = saved or getpass.getpass(f"{name} の password（打っても画面には出ません）: ")
+        url = url.replace("{password}", quote_plus(password))
     try:
         engine = sa.create_engine(url)
         engine.connect().close()
-        return engine
     except ImportError as e:
         sys.exit(f"{name} につなぐには、次を run してください: python -m pip install {e.name}")
     except Exception as e:
-        sys.exit(f"{name} につながりません: {getattr(e, 'orig', None) or type(e).__name__}")
+        msg = str(getattr(e, "orig", None) or type(e).__name__)
+        if saved and re.search(r"28000|18456|ORA-01017|password", msg, re.I):
+            store.delete_password("tools-dbmap", name)   # password が変わったとき。次は聞きなおす
+            msg += "\n保存した password を消しました。もう一度 run すると、新しい password を聞きます"
+        sys.exit(f"{name} につながりません: {msg}")
+    if password and not saved:
+        if store:
+            store.set_password("tools-dbmap", name, password)
+            print("password を Windows の資格情報マネージャーに保存しました。次からは聞きません")
+        else:
+            print("次を run すると、password を毎回聞かなくなります: python -m pip install keyring")
+    return engine
 
 
 def clean(s):
