@@ -17,9 +17,9 @@
     "args": "find data"
   },
   {
-    "key": "ctrl+alt+m",
+    "key": "ctrl+alt+w",
     "command": "workbench.action.tasks.runTask",
-    "args": "mermaid to png",
+    "args": "md to docx",
     "when": "editorTextFocus && resourceExtname == .md"
   }
 ]

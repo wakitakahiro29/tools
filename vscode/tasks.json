@@ -35,14 +35,17 @@
       }
     },
     {
-      "label": "mermaid to png",
+      "label": "md to docx",
       "type": "process",
       "command": "python",
       "args": [
-        "${workspaceFolder}/utility/tools/mermaid_to_png.py",
+        "${workspaceFolder}/utility/tools/md_to_docx.py",
         "${file}"
       ],
-      "problemMatcher": []
+      "problemMatcher": [],
+      "presentation": {
+        "focus": true
+      }
     }
   ]
 }

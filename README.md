@@ -3,7 +3,7 @@
 | file | すること | shortcut |
 |---|---|---|
 | `md_to_pptx.py` | Markdown から PowerPoint を作る（md と同じ folder にできる） | md を開いて `Ctrl+Alt+P` |
-| `mermaid_to_png.py` | md の中の mermaid を画像に変えた `<名前>_word.md` を作る。それを Word にする。Node は不要（PC の Edge で描く） | md を開いて `Ctrl+Alt+M` |
+| `md_to_docx.py` | Markdown から Word を作る（md と同じ folder にできる）。template は `templates/` の .docx。mermaid は画像になる（Node は不要） | md を開いて `Ctrl+Alt+W` |
 | `ctx.py` | list（txt）に書いた file を bundle して clipboard に入れる。Word・Excel・PowerPoint・PDF・notebook も読める | txt を開いて `Ctrl+Alt+C` |
 | `dbmap.py` | DB の中から、欲しい data がある table を探す | `Ctrl+Alt+D` |
 

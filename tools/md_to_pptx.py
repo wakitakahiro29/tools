@@ -3,9 +3,9 @@
 pandoc  : 見出し・文章・箇条書き・数式・code・notes・template を担当
 この file: 表と画像の配置、文字の縮小、あふれた分の「続き」slide を担当
 """
-import argparse, copy, io, json, re, shutil, subprocess, sys, tempfile, unicodedata
+import argparse, copy, io, json, re, sys, tempfile, unicodedata
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
 
 from lxml import etree
 from PIL import Image
@@ -17,6 +17,9 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Emu, Inches, Pt
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+from md_common import FORMAT, br, draw_mermaid, find_pandoc, fix_markdown, run, walk, warn
 
 # ---- 見た目の設定 ----------------------------------------------------------
 # 次の5つは template がないときだけ使う
@@ -39,7 +42,6 @@ GAP = Pt(10)
 INSET = Pt(7.2)            # 文章の box の内側の余白
 # ---------------------------------------------------------------------------
 
-FORMAT = "markdown+lists_without_preceding_blankline+east_asian_line_breaks+autolink_bare_uris"
 TOKEN = re.compile(r"⟦(OBJ|CELL)(\d+)⟧")
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -50,61 +52,6 @@ LAYOUT_JA = {  # 日本語版 PowerPoint の layout 名 -> pandoc が探す名�
     "セクション見出し": "Section Header", "2つのコンテンツ": "Two Content", "比較": "Comparison",
     "タイトル付きのコンテンツ": "Content with Caption", "白紙": "Blank",
 }
-
-
-def warn(msg):
-    print("注意:", msg, file=sys.stderr)
-
-
-def find_pandoc():
-    exe = shutil.which("pandoc")
-    if exe:
-        return exe
-    try:
-        import pypandoc
-        return pypandoc.get_pandoc_path()
-    except (ImportError, OSError):
-        sys.exit("pandoc が見つかりません。python -m pip install pypandoc_binary で入ります。")
-
-
-def run(cmd, **kw):
-    r = subprocess.run(cmd, capture_output=True, **kw)
-    if r.returncode:
-        sys.exit("pandoc error:\n" + r.stderr.decode("utf-8", "replace"))
-    if r.stderr:
-        warn(r.stderr.decode("utf-8", "replace").strip())
-    return r.stdout
-
-
-# ===== 1. Markdown の前処理 =================================================
-def draw_mermaid(text):
-    """mermaid を画像に変える。描けない図は code のまま残る"""
-    if "mermaid" not in text:
-        return text
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
-    from mermaid import replace
-    return replace(text, lambda png: quote(png.as_posix(), safe="/:"), warn)[0]
-
-
-def fix_markdown(text):
-    """表の前の空行忘れと、画像 path の \\ を直す（code block の中は触らない）"""
-    out, fence = [], None
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        m = re.match(r"\s*(```+|~~~+)", line)
-        if m:
-            if fence is None:
-                fence = m[1]
-            elif m[1].startswith(fence):
-                fence = None
-        elif fence is None:
-            nxt = lines[i + 1] if i + 1 < len(lines) else ""
-            is_head = "|" in line and re.fullmatch(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*", nxt) and "|" in nxt
-            if is_head and out and out[-1].strip():
-                out.append("")
-            line = re.sub(r"(!\[[^\]]*\]\()([^)]*)", lambda k: k[1] + k[2].replace("\\", "/"), line)
-        out.append(line)
-    return "\n".join(out) + "\n"
 
 
 # ===== 2. pandoc の AST から表と画像を抜き、目印を残す ======================
@@ -203,16 +150,6 @@ class Extractor:
         return out
 
 
-def walk(node, f):
-    if isinstance(node, list):
-        for x in node:
-            walk(x, f)
-    elif isinstance(node, dict):
-        if "t" in node:
-            f(node)
-        walk(node.get("c"), f)
-
-
 def strip(inl):
     blank = ("Space", "SoftBreak", "LineBreak")
     while inl and inl[0]["t"] in blank:
@@ -238,13 +175,6 @@ def flatten(blocks):
         if part:
             out += ([{"t": "LineBreak"}] if out else []) + part
     return out
-
-
-def br(node):
-    """<br> を改行にする"""
-    if node["t"] == "RawInline" and re.fullmatch(r"<br\s*/?>", node["c"][1].strip(), re.I):
-        node["t"] = "LineBreak"
-        del node["c"]
 
 
 def fix_headers(doc):

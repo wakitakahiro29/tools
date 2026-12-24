@@ -28,8 +28,9 @@
 {python} utility/tools/dbmap.py --out utility/local/out/db-1.md 株価
 {python} utility/tools/dbmap.py --out utility/local/out/db-2.md mkt:price.daily
 
-# md から PowerPoint を作る（同じ folder にできる）
+# md から PowerPoint / Word を作る（同じ folder にできる。mermaid は画像になる）
 {python} utility/tools/md_to_pptx.py <md>
+{python} utility/tools/md_to_docx.py <md> -t <template の名前>
 ```
 
 # 進め方
