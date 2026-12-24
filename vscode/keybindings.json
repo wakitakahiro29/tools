@@ -1,6 +1,6 @@
 [
   {
-    "key": "ctrl+alt+s",
+    "key": "ctrl+alt+p",
     "command": "workbench.action.tasks.runTask",
     "args": "md to pptx",
     "when": "editorTextFocus && resourceExtname == .md"
