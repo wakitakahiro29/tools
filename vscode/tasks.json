@@ -33,6 +33,16 @@
         "focus": true,
         "panel": "dedicated"
       }
+    },
+    {
+      "label": "mermaid to png",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/utility/tools/mermaid_to_png.py",
+        "${file}"
+      ],
+      "problemMatcher": []
     }
   ]
 }

@@ -5,7 +5,7 @@ pandoc  : 見出し・文章・箇条書き・数式・code・notes・template �
 """
 import argparse, copy, io, json, re, shutil, subprocess, sys, tempfile, unicodedata
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from lxml import etree
 from PIL import Image
@@ -77,6 +77,15 @@ def run(cmd, **kw):
 
 
 # ===== 1. Markdown の前処理 =================================================
+def draw_mermaid(text):
+    """mermaid を画像に変える。描けない図は code のまま残る"""
+    if "mermaid" not in text:
+        return text
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+    from mermaid import replace
+    return replace(text, lambda png: quote(png.as_posix(), safe="/:"), warn)[0]
+
+
 def fix_markdown(text):
     """表の前の空行忘れと、画像 path の \\ を直す（code block の中は触らない）"""
     out, fence = [], None
@@ -881,7 +890,7 @@ def main():
     pandoc = find_pandoc()
 
     doc = json.loads(run([pandoc, "-f", FORMAT, "-t", "json"],
-                         input=fix_markdown(a.md.read_text(encoding="utf-8-sig")).encode("utf-8")))
+                         input=fix_markdown(draw_mermaid(a.md.read_text(encoding="utf-8-sig"))).encode("utf-8")))
     if not doc["blocks"]:
         sys.exit("Markdown が空です")
     walk(doc["blocks"], br)
