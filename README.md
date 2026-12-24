@@ -44,6 +44,8 @@ prompt を自分用に直すときは、`prompts/note.md` を `utility/local/not
 2. session の始めに、その path を Cline に渡して頼む。例:「var\ctx.txt　analysis.md に backtest の section を書いて」
 
 Cline は list から context を作って読み、code や文章を書く。list は書きかえない。足りない file があれば、足してほしいと言ってくる。
+Confluence も調べさせられる。例:「VaR の保有期間はどう決まったのか、Confluence で調べて」。Cline が言い方を変えて何回か探し、page を読んで、URL つきで答える（`tools/confluence_search.py`。読むだけで、書き込みはしない）。list に page の URL を書くと、その本文が context に入る。
+
 notebook も書かせられる。例:「var\var.ipynb に、2020年の超過を数える cell を足して」。`tools/nb.py` が Python の形に直して渡し、cell を1つ足すごとに、そこだけ run して結果を見せる（変数は残る）。1つ前の notebook は `utility/local/nb/` に残る。
 
 頼み方の例は [`prompts/examples.md`](prompts/examples.md)。

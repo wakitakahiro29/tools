@@ -6,6 +6,7 @@
 2. VS Code の user 設定に、task と shortcut を足す（前の file は .bak に残す）
 3. project の root に .clinerules を置く
 4. DB の接続先を聞いて、utility/local/db.txt に書く
+5. Confluence の URL と token を聞く（使わなければ Enter だけ）
 """
 import json, locale, os, re, shutil, site, subprocess, sys, sysconfig
 from pathlib import Path
@@ -243,12 +244,20 @@ def database():
         names.append(name)
 
 
+# ===== 5. Confluence ========================================================
+def confluence():
+    sys.path.insert(0, str(HOME / "lib"))
+    from confluence import configure
+    configure()
+
+
 def main():
     if HOME.name != "utility":
         sys.exit(f"この folder の名前を utility にしてください（今は {HOME.name}）")
     for n, (title, job) in enumerate([("library を入れる", install), ("VS Code に task と shortcut を足す", vscode),
-                                      (".clinerules を置く", cline), ("DB の接続先", database)], 1):
-        print(f"\n[{n}/4] {title}")
+                                      (".clinerules を置く", cline), ("DB の接続先", database),
+                                      ("Confluence の接続先", confluence)], 1):
+        print(f"\n[{n}/5] {title}")
         job()
     print("\n終わりました。")
 

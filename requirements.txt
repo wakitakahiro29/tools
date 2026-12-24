@@ -9,3 +9,4 @@ pandas
 ipykernel
 matplotlib
 psutil
+lxml

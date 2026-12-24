@@ -28,6 +28,10 @@
 {python} utility/tools/dbmap.py --out utility/local/out/db-1.md 株価
 {python} utility/tools/dbmap.py --out utility/local/out/db-2.md mkt:price.daily
 
+# Confluence（社内の knowledge）を探す / page を読む
+{python} utility/tools/confluence_search.py --out utility/local/out/cf-1.md VaR 保有期間
+{python} utility/tools/confluence_search.py --out utility/local/out/cf-2.md --page <id か URL>
+
 # md から PowerPoint / Word を作る（同じ folder にできる。mermaid は画像になる）
 {python} utility/tools/md_to_pptx.py <md>
 {python} utility/tools/md_to_docx.py <md> -t <template の名前>
@@ -36,8 +40,9 @@
 # 進め方
 
 - session の始めに、人が list（txt）の path を渡す。list は、読むべき file を人が選んだもの。まず context を作って、できた file を全部読む
-- ほかの file が要るときは、自分で探さず、list に足すよう頼む。DB は自由に調べてよい
+- ほかの file が要るときは、自分で探さず、list に足すよう頼む。DB と Confluence は自由に調べてよい
 - DB の列名や説明だけでは、単位と定義が決まらないことが多い。note になければ、`utility/prompts/cline_db.md` の方法で data から確かめ、note に残す
+- 社内の決まり、用語、過去の経緯は、想像せず Confluence で調べる。質問に答えるときは `utility/prompts/cline_confluence.md` の手順で
 
 # code
 
@@ -48,4 +53,4 @@
 # 文章
 
 - 日本語、結論が先。言葉は平易に、同じものは同じ言葉で呼ぶ
-- context か DB で確かめられないことには「推測」と付ける
+- context、DB、Confluence で確かめられないことには「推測」と付ける
